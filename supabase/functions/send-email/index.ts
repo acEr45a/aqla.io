@@ -111,49 +111,31 @@ serve(async (req) => {
   const adminClient = createClient(supabaseUrl, supabaseServiceKey);
 
   try {
-    // Authorization: previously this function had NO auth check at all — anyone
-    // could call it, including with sendToAll:true to blast every user in the
-    // database. Now requires an authenticated clinician/admin for any send, and
-    // admin specifically for sendToAll broadcasts. Matches how the three real
-    // callers (admin broadcast panel, admin's notify-clinician card, clinician
-    // inbox replies) already use this function today.
     const authHeader = req.headers.get("Authorization");
-    let callerId: string | null = null;
-    let callerRole = "user";
+    const reject = (status: number, error: string) => new Response(JSON.stringify({ error }), {
+      status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+    if (req.method !== "POST") return reject(405, "POST required");
+    if (!authHeader) return reject(401, "Authentication required");
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data, error: authError } = await userClient.auth.getUser();
+    const user = data?.user;
+    if (authError || !user?.id) return reject(401, "Unauthorized");
 
-    if (authHeader) {
-      const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-        global: { headers: { Authorization: authHeader } },
-      });
-      const { data: { user } } = await userClient.auth.getUser();
-      if (user) {
-        callerId = user.id;
-        const { data: profile } = await adminClient
-          .from("profiles")
-          .select("role")
-          .eq("id", user.id)
-          .single();
-        callerRole = profile?.role || "user";
-      }
-    }
-
-    if (!callerId) {
-      return new Response(JSON.stringify({ error: "Unauthorized: authentication required" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    if (callerRole !== "clinician" && callerRole !== "admin") {
-      return new Response(JSON.stringify({ error: "Unauthorized: clinician or admin role required" }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const { data: profile, error: profileError } = await adminClient
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+    if (profileError || !["admin", "super_admin"].includes(profile?.role)) {
+      return reject(403, "Administrator access required");
     }
 
     const { to, subject, html, text, from = DEFAULT_FROM, actionButton, recipientIds, sendToAll, message } = await req.json();
 
-    if (sendToAll && callerRole !== "admin") {
+    if (sendToAll && profile.role !== "admin") {
       return new Response(JSON.stringify({ error: "Unauthorized: admin role required to email all users" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

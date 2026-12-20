@@ -27,32 +27,28 @@ serve(async (req) => {
 
   try {
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Missing Authorization header" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
+    const reject = (status: number, error: string) => new Response(JSON.stringify({ error }), {
+      status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+    if (req.method !== "POST") return reject(405, "POST required");
+    if (!authHeader) return reject(401, "Authentication required");
     const userClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     });
-    const { data: { user }, error: authErr } = await userClient.auth.getUser();
-    if (authErr || !user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const { data, error: authError } = await userClient.auth.getUser();
+    const user = data?.user;
+    if (authError || !user?.id) return reject(401, "Unauthorized");
+
+    const { data: profile, error: profileError } = await adminClient
+      .from("profiles")
+      .select("role,admin_trusted_devices,admin_otp_locked_until,admin_otp_failed_attempts")
+      .eq("id", user.id)
+      .single();
+    if (profileError || !["admin", "super_admin"].includes(profile?.role)) {
+      return reject(403, "Administrator access required");
     }
 
     const { device_id, otp, trust_device } = await req.json();
-
-    const { data: profile } = await adminClient
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .single();
-
     const trustedDevices = Array.isArray(profile?.admin_trusted_devices) ? profile.admin_trusted_devices : [];
 
     // Auto-verify check for existing trusted device (not subject to the OTP
@@ -77,7 +73,7 @@ serve(async (req) => {
         );
       }
 
-      const { data: validOtps } = await adminClient
+      const { data: validOtps, error: lookupError } = await adminClient
         .from("admin_otps")
         .select("*")
         .eq("user_id", user.id)
@@ -87,6 +83,7 @@ serve(async (req) => {
         .order("created_at", { ascending: false })
         .limit(1);
 
+      if (lookupError) return reject(503, "Verification unavailable");
       if (!validOtps || validOtps.length === 0) {
         // Record the failed attempt; lock out after MAX_FAILED_ATTEMPTS.
         const currentFailed = (profile?.admin_otp_failed_attempts || 0) + 1;
@@ -103,8 +100,11 @@ serve(async (req) => {
         });
       }
 
-      // Mark OTP as used
-      await adminClient.from("admin_otps").update({ used: true }).eq("id", validOtps[0].id);
+      // Only the request that consumes this unused code may grant access.
+      const { data: consumed, error: consumeError } = await adminClient.from("admin_otps")
+        .update({ used: true }).eq("id", validOtps[0].id).eq("user_id", user.id)
+        .eq("used", false).gte("expires_at", new Date().toISOString()).select("id").single();
+      if (consumeError || !consumed) return reject(409, "Unable to confirm verification code");
 
       // Successful verification resets the failed-attempt counter/lockout.
       await adminClient.from("profiles").update({ admin_otp_failed_attempts: 0, admin_otp_locked_until: null }).eq("id", user.id);

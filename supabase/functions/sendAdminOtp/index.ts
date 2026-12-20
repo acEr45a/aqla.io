@@ -27,94 +27,72 @@ serve(async (req) => {
   const adminClient = createClient(supabaseUrl, supabaseServiceKey);
 
   try {
-    let body = {};
-    try {
-      body = await req.json();
-    } catch {
-      // Body is optional
-    }
-
     const authHeader = req.headers.get("Authorization");
-    let userId = null;
-    let userEmail = null;
+    const reject = (status: number, error: string) => new Response(JSON.stringify({ error }), {
+      status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+    if (req.method !== "POST") return reject(405, "POST required");
+    if (!authHeader) return reject(401, "Authentication required");
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data, error: authError } = await userClient.auth.getUser();
+    const user = data?.user;
+    if (authError || !user?.id) return reject(401, "Unauthorized");
 
-    if (authHeader) {
-      const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-        global: { headers: { Authorization: authHeader } },
-      });
-      const { data: { user } } = await userClient.auth.getUser();
-      if (user) {
-        userId = user.id;
-        userEmail = user.email;
-      }
+    const { data: profile, error: profileError } = await adminClient
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+    if (profileError || !["admin", "super_admin"].includes(profile?.role)) {
+      return reject(403, "Administrator access required");
     }
 
-    if (!userId && body.user_id) {
-      userId = body.user_id;
-    }
-
-    if (!userId && !userEmail && !body.email) {
-      return new Response(JSON.stringify({ error: "Missing authentication or recipient email" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    // The legacy client sends user_id and email. Only Auth determines delivery.
+    const userId = user.id;
+    const recipientEmail = user.email;
+    if (!recipientEmail) return reject(400, "Missing account email");
 
     // Rate limit: at most one OTP per OTP_COOLDOWN_SECONDS per user, to prevent
     // request-spamming / email-bombing a target's inbox.
-    if (userId) {
-      const { data: recentOtps } = await adminClient
-        .from("admin_otps")
-        .select("created_at")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(1);
+    const { data: recentOtps, error: readError } = await adminClient
+      .from("admin_otps")
+      .select("created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1);
 
-      const lastCreatedAt = recentOtps?.[0]?.created_at;
-      if (lastCreatedAt) {
-        const secondsSinceLast = (Date.now() - new Date(lastCreatedAt).getTime()) / 1000;
-        if (secondsSinceLast < OTP_COOLDOWN_SECONDS) {
-          return new Response(
-            JSON.stringify({
-              sent: false,
-              error: `Please wait ${Math.ceil(OTP_COOLDOWN_SECONDS - secondsSinceLast)}s before requesting another code.`,
-            }),
-            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-          );
-        }
+    if (readError) return reject(503, "Unable to check cooldown");
+    const lastCreatedAt = recentOtps?.[0]?.created_at;
+    if (lastCreatedAt) {
+      const secondsSinceLast = (Date.now() - new Date(lastCreatedAt).getTime()) / 1000;
+      if (secondsSinceLast < OTP_COOLDOWN_SECONDS) {
+        return new Response(
+          JSON.stringify({
+            sent: false,
+            error: `Please wait ${Math.ceil(OTP_COOLDOWN_SECONDS - secondsSinceLast)}s before requesting another code.`,
+          }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
       }
     }
 
-    let profile = null;
-    if (userId) {
-      const { data: p } = await adminClient
-        .from("profiles")
-        .select("*")
-        .eq("id", userId)
-        .maybeSingle();
-      profile = p;
-    }
-
-    const recipientEmail = body.email || userEmail || profile?.email;
-    if (!recipientEmail) {
-      return new Response(JSON.stringify({ error: "No email address found for user" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const random = new Uint32Array(1);
+    do {
+      crypto.getRandomValues(random);
+    } while (random[0] >= Math.floor(2 ** 32 / 900000) * 900000);
+    const code = String(100000 + random[0] % 900000);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
-    if (userId) {
-      await adminClient.from("admin_otps").insert([{
-        code,
-        user_id: userId,
-        created_by_id: userId,
-        expires_at: expiresAt,
-        used: false,
-      }]);
-    }
+    const { error: insertError } = await adminClient.from("admin_otps").insert([{
+      code,
+      user_id: userId,
+      created_by_id: userId,
+      expires_at: expiresAt,
+      used: false,
+    }]);
+    if (insertError) return reject(503, "Unable to create verification code");
 
     const emailHtml = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">
