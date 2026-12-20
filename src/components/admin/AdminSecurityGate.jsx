@@ -1,10 +1,13 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/supabase";
 import { apiClient } from "@/api/apiClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ShieldCheck, Mail, Loader2, Fingerprint } from "lucide-react";
-import { isAdminVerified, markAdminVerified } from "@/lib/adminSession";
+import { useAuth } from "@/lib/AuthContext";
+import {
+  subscribeAdminSession, getAdminSession, isAdminVerified, markAdminVerified, matchesAdminSession,
+} from "@/lib/adminSession";
 
 const DEVICE_KEY = "aqla_admin_device_id";
 
@@ -19,96 +22,86 @@ function getDeviceId() {
 }
 
 export default function AdminSecurityGate({ children }) {
-  const [verified, setVerified] = useState(isAdminVerified);
+  const { user, isAuthenticated, isLoadingAuth } = useAuth();
+  const scope = useSyncExternalStore(subscribeAdminSession, getAdminSession);
+  if (!scope || isLoadingAuth || !isAuthenticated || user?.id !== scope.owner ||
+      !["admin", "super_admin"].includes(user.role)) return null;
+  return <Verification key={scope.generation} scope={scope}>{children}</Verification>;
+}
+
+function Verification({ scope, children }) {
+  const [verified, setVerified] = useState(false);
   const [deviceId, setDeviceId] = useState("");
-  const [isTrusted, setIsTrusted] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [blocked, setBlocked] = useState(false);
   const [code, setCode] = useState("");
   const [trustDevice, setTrustDevice] = useState(true);
   const [otpSent, setOtpSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const mounted = useRef(false);
 
-  useEffect(() => {
-    const id = getDeviceId();
-    setDeviceId(id);
-    supabase.auth.getSession()
-      .then(async ({ data: { session } }) => {
-        if (!session?.user) return;
-        const { data: profile } = await supabase.from("profiles").select("admin_trusted_devices").eq("id", session.user.id).maybeSingle();
-        const trusted = Array.isArray(profile?.admin_trusted_devices) && profile.admin_trusted_devices.includes(id);
-        setIsTrusted(trusted);
-      })
-      .catch(() => {})
-      .finally(() => setChecking(false));
-  }, []);
-
-  // Trusted devices auto-verify on mount — no passcode needed.
-  useEffect(() => {
-    if (checking || verified || !isTrusted || !deviceId) return;
-    const autoVerify = async () => {
-      setBusy(true);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    let cancelled = false;
+    const active = () => !cancelled && getAdminSession() === scope;
+    async function check() {
       try {
-        const res = await apiClient.functions.invoke("verifyAdminAccess", {
-          device_id: deviceId,
-        });
-        const isVer = res?.data?.verified ?? res?.verified;
-        if (isVer) {
-          markAdminVerified();
+        if (!await matchesAdminSession(scope) || !active()) return;
+        const { data: profile, error } = await supabase.from("profiles")
+          .select("role,admin_trusted_devices").eq("id", scope.owner).maybeSingle();
+        if (!active() || !await matchesAdminSession(scope) || !active()) return;
+        if (error || !["admin", "super_admin"].includes(profile?.role)) return;
+        if (isAdminVerified(scope)) {
           setVerified(true);
-        } else {
-          // Device fell out of trust (admin removed it) — fall through to OTP flow.
-          setIsTrusted(false);
-          setError(res?.data?.error || res?.error || "This device is no longer trusted.");
+          return;
         }
-      } catch (e) {
-        setError(e?.message || "Could not verify this device.");
+        const id = getDeviceId();
+        setDeviceId(id);
+        if (Array.isArray(profile.admin_trusted_devices) && profile.admin_trusted_devices.includes(id)) {
+          const res = await apiClient.functions.invoke("verifyAdminAccess", { device_id: id });
+          if (!active() || !await matchesAdminSession(scope) || !active()) return;
+          if ((res?.data?.verified ?? res?.verified) === true && !res?.error && !res?.data?.error) {
+            setVerified(markAdminVerified(scope));
+            return;
+          }
+          setError("Verify this device with a new code.");
+        }
+      } catch {
+        if (active()) setBlocked(true);
       } finally {
-        setBusy(false);
+        if (active()) setChecking(false);
       }
-    };
-    autoVerify();
-  }, [checking, isTrusted, deviceId, verified]);
-
-  if (verified) return children;
-
-  const sendOtp = async () => {
-    setBusy(true); setError("");
-    try {
-      const res = await apiClient.functions.invoke("sendAdminOtp", {});
-      const sent = res?.data?.sent ?? res?.sent;
-      if (sent) setOtpSent(true);
-      else setError(res?.data?.error || res?.error || "Could not send the code.");
-    } catch (e) {
-      setError(e?.message || "Could not send the code.");
-    } finally {
-      setBusy(false);
     }
-  };
+    check();
+    return () => { cancelled = true; mounted.current = false; };
+  }, [scope]);
 
-  const verifyOtp = async () => {
-    setBusy(true); setError("");
+  async function request(send) {
+    if (busy || !deviceId || !mounted.current) return;
+    setBusy(true);
+    setError("");
     try {
-      const res = await apiClient.functions.invoke("verifyAdminAccess", {
-        device_id: deviceId,
-        otp: code,
-        trust_device: trustDevice,
-      });
-      const isVer = res?.data?.verified ?? res?.verified;
-      if (isVer) {
-        markAdminVerified();
-        setVerified(true);
-      } else {
-        setError(res?.data?.error || res?.error || "Verification failed.");
-      }
-    } catch (e) {
-      setError(e?.message || "Verification failed.");
+      if (!await matchesAdminSession(scope) || !mounted.current) return;
+      const res = send
+        ? await apiClient.functions.invoke("sendAdminOtp", {})
+        : await apiClient.functions.invoke("verifyAdminAccess", { device_id: deviceId, otp: code, trust_device: trustDevice });
+      if (!await matchesAdminSession(scope) || !mounted.current) return;
+      const result = res?.data ?? res;
+      if (res?.error || result?.error) setError(result?.error || res.error);
+      else if (send && result?.sent === true) setOtpSent(true);
+      else if (!send && result?.verified === true) setVerified(markAdminVerified(scope));
+      else setError(send ? "Could not send the code." : "Verification failed.");
+    } catch {
+      if (mounted.current && scope === getAdminSession()) setError("Could not complete verification. Try again.");
     } finally {
-      setBusy(false);
+      if (mounted.current && scope === getAdminSession()) setBusy(false);
     }
-  };
+  }
 
-  if (checking || (isTrusted && !error)) {
+  if (verified && isAdminVerified(scope)) return children;
+  if (blocked || (!checking && !deviceId)) return <p role="alert">Could not confirm admin access. Reload to try again.</p>;
+  if (checking) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -122,7 +115,7 @@ export default function AdminSecurityGate({ children }) {
         <div className="rounded-xl bg-primary/10 p-2.5 text-primary w-fit"><ShieldCheck className="h-5 w-5" /></div>
         <h1 className="mt-4 text-2xl font-light text-foreground">Verify it's you</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          New device detected. Verify with a one-time email code to open the admin console.
+          Verify with a one-time email code to access staff tools.
         </p>
 
         <div className="mt-6 space-y-3">
@@ -131,7 +124,7 @@ export default function AdminSecurityGate({ children }) {
               <Mail className="h-3.5 w-3.5" /> Email verification code
             </span>
             {!otpSent && (
-              <button onClick={sendOtp} disabled={busy} className="text-xs text-primary hover:underline">
+              <button onClick={() => request(true)} disabled={busy} className="text-xs text-primary hover:underline">
                 Send code
               </button>
             )}
@@ -146,7 +139,7 @@ export default function AdminSecurityGate({ children }) {
             />
           )}
           {otpSent && (
-            <button onClick={sendOtp} disabled={busy} className="text-xs text-muted-foreground hover:text-foreground">
+            <button onClick={() => request(true)} disabled={busy} className="text-xs text-muted-foreground hover:text-foreground">
               Resend code
             </button>
           )}
@@ -164,7 +157,7 @@ export default function AdminSecurityGate({ children }) {
         </div>
 
         <Button
-          onClick={verifyOtp}
+          onClick={() => request(false)}
           disabled={busy || !otpSent || code.length !== 6}
           className="mt-6 w-full rounded-full"
         >

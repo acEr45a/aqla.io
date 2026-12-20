@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 
 const AuthContext = createContext();
@@ -9,9 +9,11 @@ export const AuthProvider = ({ children }) => {
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [authChecked, setAuthChecked] = useState(false);
   const [authError, setAuthError] = useState(null);
+  const generation = useRef(0);
+  const account = useRef(null);
 
   // Load profile from public.profiles and auto-provision if missing
-  const loadProfile = useCallback(async (authUser) => {
+  const loadProfile = useCallback(async (authUser, version) => {
     if (!authUser) return null;
     try {
       const { data: profile, error } = await supabase
@@ -20,6 +22,10 @@ export const AuthProvider = ({ children }) => {
         .eq('id', authUser.id)
         .maybeSingle();
 
+      if (generation.current !== version) return null;
+      if (error || (profile && profile.id !== authUser.id)) {
+        throw new Error('Could not confirm the current profile');
+      }
       if (profile) {
         return {
           id: authUser.id,
@@ -66,29 +72,53 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
-  // Re-check auth from Supabase session
-  const checkUserAuth = useCallback(async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        const profile = await loadProfile(session.user);
-        setUser(profile);
-        setIsAuthenticated(true);
-        setAuthError(null);
-      } else {
-        setUser(null);
-        setIsAuthenticated(false);
-      }
-    } catch (error) {
-      console.error('Auth check failed:', error);
+  // Clear the old account before awaiting its replacement. Late responses,
+  // including A -> B -> A switches, must never restore a previous role.
+  const applySession = useCallback(async (session, version, pendingOAuth = false) => {
+    if (generation.current !== version) return;
+    const id = session?.user?.id;
+    if (!id || id !== account.current) {
+      account.current = id ?? null;
       setUser(null);
       setIsAuthenticated(false);
-      setAuthError({ type: 'unknown', message: error.message || 'Auth check failed' });
-    } finally {
+      if (id) setIsLoadingAuth(true);
+    }
+    if (id) {
+      const profile = await loadProfile(session.user, version);
+      if (generation.current !== version) return;
+      setUser(profile);
+      setIsAuthenticated(true);
+      setAuthError(null);
+    } else if (pendingOAuth) {
+      return;
+    }
+    setIsLoadingAuth(false);
+    setAuthChecked(true);
+  }, [loadProfile]);
+
+  const checkUserAuth = useCallback(async () => {
+    const version = ++generation.current;
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      await applySession(data.session, version);
+    } catch (error) {
+      if (generation.current !== version) return;
+      await applySession(null, version);
+      if (generation.current === version) setAuthError({ type: 'unknown', message: error.message || 'Auth check failed' });
+    }
+  }, [applySession]);
+
+  // Bound both the initial wait and later account switches. A timeout
+  // cannot confer access while the new profile is still missing.
+  useEffect(() => {
+    if (!isLoadingAuth) return;
+    const timer = setTimeout(() => {
       setIsLoadingAuth(false);
       setAuthChecked(true);
-    }
-  }, [loadProfile]);
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [isLoadingAuth]);
 
   // Subscribe to Supabase auth state changes (handles OAuth callbacks, signOut, token refresh)
   useEffect(() => {
@@ -105,90 +135,29 @@ export const AuthProvider = ({ children }) => {
       setIsLoadingAuth(true);
     }
 
-    // Safety timeout: Never let auth loading hang for more than 3.5s under any circumstance
-    const safetyTimer = setTimeout(() => {
-      if (mounted) {
-        setIsLoadingAuth(false);
-        setAuthChecked(true);
-      }
-    }, 3500);
-
-    // Reactive listener for all auth state events
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    // Reserve the initial read first so it cannot supersede an auth event.
+    const initial = ++generation.current;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
-
-      if (session?.user) {
-        try {
-          const profile = await loadProfile(session.user);
-          if (!mounted) return;
-          setUser(profile);
-          setIsAuthenticated(true);
-          setAuthError(null);
-        } catch (err) {
-          console.warn('[AuthContext] loadProfile error:', err);
-        } finally {
-          if (mounted) {
-            setIsLoadingAuth(false);
-            setAuthChecked(true);
-          }
-        }
-      } else {
-        setUser(null);
-        setIsAuthenticated(false);
-        // Only mark unauthenticated loading done if we aren't awaiting an OAuth code/hash exchange
-        if (!hasAuthParams || event === 'SIGNED_OUT') {
-          setIsLoadingAuth(false);
-          setAuthChecked(true);
-        }
-      }
+      const signedOut = event === 'SIGNED_OUT';
+      void applySession(signedOut ? null : session, ++generation.current, hasAuthParams && !signedOut);
     });
 
-    // Initial getSession check
-    supabase.auth.getSession().then(async ({ data: { session }, error }) => {
-      if (!mounted) return;
-      if (error) {
-        console.warn('[AuthContext] getSession error:', error);
-      }
-      if (session?.user) {
-        try {
-          const profile = await loadProfile(session.user);
-          if (!mounted) return;
-          setUser(profile);
-          setIsAuthenticated(true);
-          setAuthError(null);
-        } catch (err) {
-          console.warn('[AuthContext] loadProfile error on getSession:', err);
-        } finally {
-          if (mounted) {
-            setIsLoadingAuth(false);
-            setAuthChecked(true);
-          }
-        }
-      } else {
-        if (mounted) {
-          if (!hasAuthParams) {
-            setIsLoadingAuth(false);
-            setAuthChecked(true);
-          }
-        }
-      }
-    }).catch(() => {
-      if (mounted) {
-        if (!hasAuthParams) {
-          setIsLoadingAuth(false);
-          setAuthChecked(true);
-        }
-      }
-    });
+    supabase.auth.getSession().then(
+      ({ data, error }) => applySession(error ? null : data?.session, initial, hasAuthParams),
+      () => applySession(null, initial, hasAuthParams),
+    );
 
     return () => {
       mounted = false;
-      clearTimeout(safetyTimer);
+      generation.current++;
       subscription.unsubscribe();
     };
-  }, [loadProfile]);
+  }, [applySession]);
 
   const logout = useCallback(async (shouldRedirect = true) => {
+    generation.current++;
+    account.current = null;
     setUser(null);
     setIsAuthenticated(false);
     await supabase.auth.signOut();
@@ -203,17 +172,13 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
-  const refreshUser = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.user) {
-      const profile = await loadProfile(session.user);
-      setUser(profile);
-    }
-  }, [loadProfile]);
+  const isStaff = Boolean(isAuthenticated && authChecked && !isLoadingAuth && !authError &&
+    user?.id && user.id === account.current && ['admin', 'super_admin'].includes(user.role));
 
   return (
     <AuthContext.Provider value={{
       user,
+      isStaff,
       isAuthenticated,
       isLoadingAuth,
       isLoadingPublicSettings: isLoadingAuth,
@@ -224,7 +189,7 @@ export const AuthProvider = ({ children }) => {
       navigateToLogin,
       checkUserAuth,
       checkAppState: checkUserAuth,
-      refreshUser,
+      refreshUser: checkUserAuth,
     }}>
       {children}
     </AuthContext.Provider>
