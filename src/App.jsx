@@ -86,6 +86,12 @@ const PUBLIC_ROUTES = [
   "/evidence",
 ];
 
+function StaffRoute({ children }) {
+  const { user, isStaff } = useAuth();
+  if (!isStaff) return <Navigate to="/dashboard" replace />;
+  return <AdminSecurityGate key={user.id}>{children}</AdminSecurityGate>;
+}
+
 const AuthenticatedApp = () => {
   const { isLoadingAuth, authError, navigateToLogin } = useAuth();
   const location = useLocation();
@@ -136,8 +142,7 @@ const AuthenticatedApp = () => {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsOfUse />} />
         <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
-          <Route path="/inbox" element={<ClinicalInboxPage />} />
-          <Route path="/clinician/inbox" element={<ClinicalInboxPage />} />
+          <Route path="/inbox" element={<StaffRoute><ClinicalInboxPage /></StaffRoute>} />
           <Route path="/assessment" element={<Assessment />} />
           <Route path="/analysis" element={<Analysis />} />
           <Route element={<AppLayout />}>
@@ -162,7 +167,7 @@ const AuthenticatedApp = () => {
             <Route path="/evidence-library" element={<EvidenceLibrary />} />
             <Route path="/help-center" element={<HelpCenter />} />
             <Route path="/account-management" element={<AccountManagement />} />
-            <Route path="/admin" element={<AdminSecurityGate><AdminDashboard /></AdminSecurityGate>} />
+            <Route path="/admin" element={<StaffRoute><AdminDashboard /></StaffRoute>} />
             <Route path="/super-admins" element={<Navigate to="/admin" replace />} />
           </Route>
         </Route>
