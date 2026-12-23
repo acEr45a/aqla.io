@@ -133,7 +133,33 @@ serve(async (req) => {
       return reject(403, "Administrator access required");
     }
 
-    const { to, subject, html, text, from = DEFAULT_FROM, actionButton, recipientIds, sendToAll, message } = await req.json();
+    const payload = await req.json();
+    const mail = payload.attachmentMail ?? payload;
+    const { to, subject, html, text, from = DEFAULT_FROM, actionButton, recipientIds, sendToAll, message } = mail;
+    const files: { filename: string; content: string }[] = [];
+    if ("attachmentMail" in payload || "attachments" in payload) {
+      const invalid = () => new Response(JSON.stringify({ error: "Invalid mail attachments or recipient." }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+      if (!payload.attachmentMail || Object.keys(payload).length !== 1 || typeof to !== "string" ||
+        !to.trim() || sendToAll || recipientIds || !Array.isArray(mail.attachments) ||
+        !mail.attachments.length || mail.attachments.length > 5) return invalid();
+      let remaining = 5 * 1024 * 1024;
+      for (const file of mail.attachments) {
+        const { filename, content } = file ?? {};
+        if (typeof filename !== "string" || !filename.trim() || filename.length > 180 ||
+          /[\\/\x00-\x1f\x7f]/.test(filename) || typeof content !== "string" || !content ||
+          content.length > Math.ceil(remaining / 3) * 4 || content.length % 4 ||
+          /[^A-Za-z0-9+/=]/.test(content) || file.path !== undefined) return invalid();
+        try {
+          remaining -= atob(content).length;
+        } catch {
+          return invalid();
+        }
+        if (remaining < 0) return invalid();
+        files.push({ filename, content });
+      }
+    }
 
     if (sendToAll && profile.role !== "admin") {
       return new Response(JSON.stringify({ error: "Unauthorized: admin role required to email all users" }), {
@@ -190,6 +216,7 @@ serve(async (req) => {
             to: [recipient],
             subject: emailSubject,
             html: finalHtml,
+            ...(files.length ? { attachments: files } : {}),
             text: emailText || "AQLA Update",
           }),
         });

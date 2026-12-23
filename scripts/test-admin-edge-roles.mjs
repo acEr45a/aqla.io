@@ -46,7 +46,7 @@ async function run(name, role, options = {}) {
     },
   };
   handlers.get(name).runInNewContext({
-    serve: fn => { handler = fn; }, Response, crypto: webcrypto,
+    serve: fn => { handler = fn; }, Response, atob, crypto: webcrypto,
     Deno: { env: { get: key => key } },
     createClient: (_, key, config) => {
       if (key === "SUPABASE_SERVICE_ROLE_KEY") return db;
@@ -60,7 +60,7 @@ async function run(name, role, options = {}) {
   });
   const response = await handler(new Request("https://fixture.invalid", {
     method: "POST", headers: options.guest ? {} : { Authorization: "Bearer fixture" },
-    body: JSON.stringify({ user_id: "other", role: "admin", email: "other@example.invalid",
+    body: JSON.stringify(options.envelope ?? { user_id: "other", role: "admin", email: "other@example.invalid",
       to: "target@example.invalid", subject: "Fixture", text: "Example", device_id: "trusted", ...options.body }),
   }));
   return { status: response.status, body: await response.json(), emails, writes, reads };
@@ -93,4 +93,22 @@ assert.deepEqual((await run("sendAdminOtp", "admin", { insertError: true })).ema
 const bulk = { body: { sendToAll: true } };
 assert.equal((await run("send-email", "super_admin", bulk)).status, 403);
 assert.deepEqual((await run("send-email", "admin", bulk)).emails[0].to, ["member@example.invalid"]);
+const attachment = {filename: "report.pdf", content: "JVBERg=="};
+const sendFiles = (attachments, extra = {}, role = "admin") => run("send-email", role, {
+  envelope: { attachmentMail: { to: "reader@example.invalid", attachments, ...extra } },
+});
+const accepted = await sendFiles([attachment, {filename: "notes.txt", content: "YWJj"}]);
+assert.equal(accepted.status, 200);
+assert.deepEqual(accepted.emails[0].attachments, [attachment, {filename: "notes.txt", content: "YWJj"}]);
+assert.equal((await sendFiles([attachment], {}, "user")).status, 403);
+for (const bad of [[], Array(6).fill(attachment), [null], [{...attachment, path: "https://example.invalid"}],
+  [{...attachment, filename: "../report.pdf"}], [{...attachment, content: "a==="}],
+  [{...attachment, content: "AAAA".repeat(1750000)}]]) {
+  const result = await sendFiles(bad);
+  assert.equal(result.status, 400);
+  assert.deepEqual(result.emails, []);
+}
+assert.equal((await sendFiles([attachment], {sendToAll:true})).status, 400);
+assert.equal((await run("send-email", "admin", {body:{attachments:[attachment]}})).status, 400);
+console.log("Attachment payload, limits and rejection checks passed.");
 console.log("Admin Edge role, OTP delivery, consumption and broadcast checks passed offline.");
