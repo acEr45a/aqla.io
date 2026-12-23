@@ -15,8 +15,12 @@ import EvidenceActionCard from "@/components/evidence/EvidenceActionCard";
 import RecommendationModal from "@/components/today/RecommendationModal";
 import StreakBadge from "@/components/today/StreakBadge";
 import { LIFESTYLE_EVIDENCE } from "@/lib/lifestyleEvidence";
-import { localDateKey } from "@/lib/dateKey";
+import { useAuth } from "@/lib/AuthContext";
+import useMemberPlans from "@/lib/useMemberPlans";
 import { ChevronDown, MessageCircle, ClipboardList, Sparkles } from "lucide-react";
+
+// Date-only ISO keys parse at UTC midnight. Format in UTC to preserve the recorded day.
+const dayLabel = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 
 function Signal({ label, value, color }) {
   return (
@@ -28,9 +32,12 @@ function Signal({ label, value, color }) {
 }
 
 export default function Today() {
-  const [user, setUser] = useState(null);
-  const [protocol, setProtocol] = useState(null);
-  const [checkIns, setCheckIns] = useState([]);
+  const { user } = useAuth();
+  return user?.id ? <MemberView key={user.id} user={user} /> : null;
+}
+
+function MemberView({ user }) {
+  const { protocols, checkIns, loading, failed, reload: load, start, end } = useMemberPlans(user.id);
   const [domains, setDomains] = useState([]);
   const [showSupport, setShowSupport] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
@@ -57,73 +64,48 @@ export default function Today() {
     initTour();
   }, []);
 
-  // ── Recurring data loader — does NOT touch the tour flag ─────────────────────
-  const load = () => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session?.user) return;
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", session.user.id)
-        .maybeSingle();
-      if (profile) setUser({ id: session.user.id, email: session.user.email, ...profile });
-    }).catch(() => {});
-    apiClient.entities.Protocol.filter({ status: "active" }, "-created_date", 1).then((p) => setProtocol(p[0] || null));
-    apiClient.entities.DailyCheckIn.list("-date", 8).then(setCheckIns);
-    apiClient.entities.BrainDomain.list("-updated_date").then(setDomains);
-  };
   useEffect(() => {
-    load();
-    const handleFirstCheckIn = () => { setShowWelcome(false); setCheckInOpen(true); };
+    apiClient.entities.BrainDomain.list("-updated_date").then(setDomains);
+  }, []);
+  useEffect(() => {
     window.addEventListener("aqla:check-in-saved", load);
     window.addEventListener("aqla:protocol-changed", load);
-    window.addEventListener("first-checkin-ready", handleFirstCheckIn);
     return () => {
       window.removeEventListener("aqla:check-in-saved", load);
       window.removeEventListener("aqla:protocol-changed", load);
-      window.removeEventListener("first-checkin-ready", handleFirstCheckIn);
     };
   }, []);
 
-  const today = localDateKey();
-  const checkedInToday = checkIns.some((c) => c.date === today && c.valid !== false);
-  const latest = checkIns[0];
-  // A brand-new member (or a partially saved check-in) can be missing any of
-  // these scores — only compute readiness when all four are present, so the
-  // dashboard shows "—" instead of NaN%.
-  const hasFullSignals = latest && ["clarity", "energy", "sleep_quality", "stress"]
-    .every((k) => typeof latest[k] === "number");
-  const readiness = hasFullSignals
-    ? Math.round(((latest.clarity + latest.energy + latest.sleep_quality + (10 - latest.stress)) / 40) * 100)
-    : null;
+  if (loading) return <p role="status">Loading records…</p>;
+  if (failed) return <p className="p-8" role="alert">Couldn’t load records. <button onClick={load}>Retry</button></p>;
+  const protocol = protocols.find(item => item.status === "active");
+  const latest = checkIns.at(-1);
+  const checkedInToday = latest?.date === end;
+  const weekCount = new Set(checkIns.map(row => row.date)).size;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const firstName = user?.full_name?.split(" ")[0] || "there";
   const weakest = domains.length ? domains.reduce((a, b) => (b.score < a.score ? b : a)) : null;
-  const weekCount = checkIns.filter((c) => {
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 7);
-    return new Date(c.date) >= cutoff && c.valid !== false;
-  }).length;
-
   return (
     <div className="max-w-4xl mx-auto px-4 md:px-6 py-8 md:py-10">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
         <p className="text-xs text-muted-foreground tracking-widest uppercase">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
         <h1 className="mt-2 text-3xl md:text-4xl font-light text-foreground">{greeting}, {firstName}.</h1>
         <p className="mt-2 text-muted-foreground">
-          {domains.length === 0
-            ? "Complete your assessment to activate your Brain Map."
-            : protocol?.family === "RESET" ? "Your system is prioritizing recovery today." : "Your system is watching your signals today."}
+          Your check-ins show how you felt on the days you recorded them.
         </p>
       </motion.div>
 
-      <div data-tour="signals" className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5 md:gap-6 aqla-panel rounded-2xl px-5 md:px-6 py-5">
-        <Signal label="Cognitive readiness" value={readiness != null ? `${readiness}%` : "—"} color={readiness >= 65 ? "#C9F24E" : readiness != null ? "#F2C04E" : undefined} />
-        <Signal label="Sleep recovery" value={latest?.sleep_quality != null ? `${latest.sleep_quality}/10` : "—"} color="#5FD4E8" />
-        <Signal label="Primary bottleneck" value={weakest ? weakest.domain_name : "—"} color="#F2C04E" />
-        <Signal label="Check-ins (7 days)" value={`${weekCount}/7`} />
-      </div>
+      <section data-tour="signals" className="mt-8 aqla-panel rounded-2xl px-5 py-6">
+        <p className="text-sm">{weekCount} of 7 days with a check-in · {dayLabel.formatRange(new Date(start), new Date(end))}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{latest ? "Latest self-ratings · " + dayLabel.format(new Date(latest.date)) : "No complete check-ins in this period."}</p>
+        <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-5">
+          <Signal label="Clarity" value={latest ? latest.clarity + "/10" : "—"} />
+          <Signal label="Energy" value={latest ? latest.energy + "/10" : "—"} />
+          <Signal label="Sleep quality" value={latest ? latest.sleep_quality + "/10" : "—"} />
+          <Signal label="Stress" value={latest ? latest.stress + "/10" : "—"} />
+        </div>
+      </section>
 
       {/* Priority — only from real protocol data */}
       {protocol && (
@@ -180,7 +162,7 @@ export default function Today() {
         ) : (
           <div className="aqla-panel rounded-2xl p-6 md:p-8 text-center">
             <p className="text-foreground">No active protocol yet.</p>
-            <p className="mt-1 text-sm text-muted-foreground">Complete your assessment and AQLA will build your first protocol.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Daily check-ins are available without an assessment.</p>
             <Link to="/assessment" className="inline-block mt-5 px-6 py-3 rounded-full bg-primary text-primary-foreground text-sm font-medium">Start Assessment</Link>
           </div>
         )}
@@ -191,7 +173,7 @@ export default function Today() {
         <button data-tour="checkin" onClick={() => setCheckInOpen(true)} disabled={checkedInToday}
           className={`text-left rounded-2xl p-6 border transition-colors ${checkedInToday ? "border-border/50 bg-card/40" : "border-primary/30 bg-primary/5 hover:bg-primary/10"}`}>
           <p className="font-display text-foreground">{checkedInToday ? "Check-in complete" : "Daily check-in"}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{checkedInToday ? "AQLA has updated today's recommendations." : "Takes under 60 seconds. Updates today's protocol."}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{checkedInToday ? "Your self-ratings are saved." : "Record your own ratings for today."}</p>
           <StreakBadge refreshKey={checkIns.length} />
         </button>
         <Link data-tour="coach" to="/coach" className="rounded-2xl p-6 border border-border/60 bg-card/40 hover:border-border transition-colors">
@@ -239,7 +221,7 @@ export default function Today() {
       <CheckInDialog open={checkInOpen && !tourOpen} onOpenChange={setCheckInOpen} onSaved={load} />
       <DashboardTour open={tourOpen} onClose={() => setTourOpen(false)} onFinished={() => setShowWelcome(true)} />
       <FirstCheckInWelcome
-        open={showWelcome && !tourOpen}
+        open={showWelcome && !tourOpen && !checkedInToday}
         firstName={firstName}
         onBegin={() => { setShowWelcome(false); setCheckInOpen(true); }}
         onDismiss={() => setShowWelcome(false)}

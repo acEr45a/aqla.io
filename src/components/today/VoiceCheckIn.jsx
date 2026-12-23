@@ -13,6 +13,19 @@ const FIELDS = [
   { key: "sleep_quality", label: "Sleep" },
 ];
 
+function validFields(raw) {
+  const fields = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fields;
+  for (const { key } of FIELDS) {
+    const value = raw[key];
+    if (Number.isInteger(value) && value >= 1 && value <= 10) fields[key] = value;
+  }
+  for (const key of ["caffeine_drinks", "caffeine_last_time", "demand", "note"]) {
+    if (typeof raw[key] === "string" && raw[key].trim()) fields[key] = raw[key].trim();
+  }
+  return fields;
+}
+
 const INTRO_KEY = "aqla_voice_checkin_used";
 
 export default function VoiceCheckIn({ onComplete, onCancel }) {
@@ -20,7 +33,8 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
   const [loading, setLoading] = useState(false);
   const [input, setInput] = useState("");
   const [started, setStarted] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const busy = useRef(false);
   const endRef = useRef(null);
   const voiceModeRef = useRef(true);
   const voiceRef = useRef(null);
@@ -37,6 +51,9 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
   const latestAqlaMsg = [...messages].reverse().find((m) => m.role === "aqla")?.text || "";
 
   const runInterview = useCallback(async (msgArray, userText) => {
+    if (busy.current) return;
+    busy.current = true;
+    setFailed(false);
     setLoading(true);
     const history = msgArray.map((m) => `${m.role === "user" ? "User" : "AQLA"}: ${m.text}`).join("\n");
     const captured = msgArray
@@ -52,16 +69,25 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
         captured: Object.fromEntries(capturedList),
         latest: userText,
       });
+      if (typeof res?.reply !== "string" || !res.reply.trim()) throw new Error("Missing reply");
     } catch {
-      setLoading(false);
+      setFailed(true);
       return;
+    } finally {
+      busy.current = false;
+      setLoading(false);
     }
 
-    const aqlaMsg = { role: "aqla", text: res.reply, extracted: res.extracted_values, complete: res.complete, interpretation: res.interpretation };
+    const aqlaMsg = {
+      role: "aqla",
+      text: res.reply,
+      extracted: validFields(res.extracted_values),
+      complete: res.complete === true,
+      interpretation: typeof res.interpretation === "string" ? res.interpretation : "",
+    };
     const next = [...msgArray, aqlaMsg];
     messagesRef.current = next;
     setMessages(next);
-    setLoading(false);
     if (voiceModeRef.current) voiceRef.current?.speak(res.reply);
   }, []);
 
@@ -70,13 +96,14 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
     const usedBefore = !!localStorage.getItem(INTRO_KEY);
     const intro = usedBefore
       ? ""
-      : "Hi, I'm AQLA Intelligence, your personal brain-health coach. I'll ask you a few quick questions in your own words — clarity, energy, stress, sleep, caffeine and your day — tap the mic anytime to cut me off, and you can redo any answer. ";
+      : "Let's record your daily check-in. I'll ask you a few quick questions in your own words — clarity, energy, stress, sleep, caffeine and your day — tap the mic anytime to cut me off, and you can redo any answer. ";
     return { role: "aqla", text: `${intro}Let's start: how's your mental clarity today, in your own words?`, extracted: {}, complete: false, interpretation: "" };
   }, []);
 
   // Prefetch only the spoken audio for that first message on mount — no LLM wait.
   const firstTurnRef = useRef(null); // { msg, audioUrl }
   useEffect(() => {
+    voiceModeRef.current = true;
     let cancelled = false;
     const msg = buildFirstMessage();
     firstTurnRef.current = { msg, audioUrl: null };
@@ -90,7 +117,11 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
         firstTurnRef.current = { msg, audioUrl: url };
       } catch { /* speak() will generate live if this fails */ }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      voiceModeRef.current = false;
+      voiceRef.current = null;
+    };
   }, [buildFirstMessage]);
 
   const startCalledRef = useRef(false);
@@ -108,7 +139,7 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
   }, [started, buildFirstMessage]);
 
   const submitText = (text) => {
-    if (!text.trim() || loading || isComplete) return;
+    if (!voiceModeRef.current || !text.trim() || busy.current || loading || isComplete) return;
     const next = [...messagesRef.current, { role: "user", text }];
     messagesRef.current = next;
     setMessages(next);
@@ -139,18 +170,11 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
     setTimeout(() => voiceRef.current?.startListening(), 150);
   };
 
-  const save = () => {
-    setSaving(true);
-    onComplete({
-      clarity: collected.clarity ?? 5,
-      energy: collected.energy ?? 5,
-      stress: collected.stress ?? 5,
-      sleep_quality: collected.sleep_quality ?? 5,
-      caffeine_drinks: collected.caffeine_drinks || "",
-      caffeine_last_time: collected.caffeine_last_time || "",
-      demand: collected.demand || "",
-      note: collected.note || (interpretation ? `AQLA: ${interpretation}` : ""),
-    });
+  const review = () => {
+    voiceModeRef.current = false;
+    voice.stopSpeaking();
+    voice.stopListening();
+    onComplete(collected);
   };
 
   return (
@@ -162,7 +186,7 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
         </span>
         <div className="flex gap-1.5">
           {FIELDS.map((f) => (
-            <span key={f.key} className={`h-1.5 w-8 rounded-full ${typeof collected[f.key] === "number" ? "bg-primary" : "bg-border"}`} />
+            <span key={f.key} className={`h-1.5 w-4 sm:w-8 rounded-full ${typeof collected[f.key] === "number" ? "bg-primary" : "bg-border"}`} />
           ))}
         </div>
       </div>
@@ -172,7 +196,7 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
           <MessageCircle className="mx-auto w-6 h-6 text-primary" strokeWidth={1.5} />
           <p className="mt-3 text-sm text-foreground">Talk through your check-in instead</p>
           <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-xs mx-auto">
-            AQLA Intelligence will introduce itself, then ask you a few quick questions in your own words — clarity, energy, stress, sleep, caffeine and your day. Tap the mic anytime to cut it off and answer — you can redo any answer, and it'll read your day back to you at the end.
+            Answer a few questions about your day. You can redo an answer and review the suggested ratings before saving.
           </p>
           <button onClick={start}
             className="mt-5 px-5 py-2.5 rounded-full bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity">
@@ -219,11 +243,11 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
               <div className="flex items-center gap-2 text-xs text-primary">
                 <Check className="w-4 h-4" strokeWidth={1.75} /> AQLA's read of your day
               </div>
-              <p className="text-sm text-foreground/90 leading-relaxed">{interpretation || "Check-in complete."}</p>
+              <p className="text-sm text-foreground/90 leading-relaxed">{interpretation || "Review your answers before saving."}</p>
               <div className="flex gap-2 pt-1">
-                <button onClick={save} disabled={saving}
+                <button onClick={review}
                   className="flex-1 py-3 rounded-full bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 hover:opacity-90 transition-opacity">
-                  {saving ? "Saving…" : "Save check-in"}
+                  Review answers
                 </button>
                 <button onClick={redoLast}
                   className="px-4 py-3 rounded-full border border-border text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -238,9 +262,9 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
                   onStartListening={voice.startListening} onStopListening={voice.stopListening}
                   onStopSpeaking={voice.stopSpeaking} />
               )}
-              <form onSubmit={(e) => { e.preventDefault(); submitText(input); }} className="flex-1 flex items-center gap-2">
+              <form onSubmit={(e) => { e.preventDefault(); submitText(input); }} className="min-w-0 flex-1 flex items-center gap-2">
                 <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Or type your answer…"
-                  className="flex-1 bg-secondary/50 border border-border rounded-full px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none" />
+                  className="min-w-0 flex-1 bg-secondary/50 border border-border rounded-full px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none" />
                 <button type="submit" disabled={loading || !input.trim()}
                   className="w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center disabled:opacity-30 transition-opacity shrink-0">
                   <Send className="w-4 h-4" />
@@ -257,8 +281,14 @@ export default function VoiceCheckIn({ onComplete, onCancel }) {
         </>
       )}
 
+      {failed && <p role="alert">Couldn’t process that answer. Try again or review your ratings.</p>}
+      {!isComplete && started && !loading && (
+        <button type="button" className="w-full text-sm text-primary" onClick={review}>
+          Review answers
+        </button>
+      )}
       <button onClick={onCancel} className="block w-full text-center text-xs text-muted-foreground hover:text-foreground transition-colors">
-        Use sliders instead
+        Return to ratings
       </button>
     </div>
   );

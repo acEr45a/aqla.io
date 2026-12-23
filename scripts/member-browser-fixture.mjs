@@ -198,7 +198,9 @@ export async function openSyntheticMember(browser, width = 1366, { role = "user"
       String(date.getMonth() + 1).padStart(2, "0"),
       String(date.getDate()).padStart(2, "0"),
     ].join("-");
-    localStorage.setItem("aqla-daily-check-in-prompt-" + key, "shown");
+    for (const id of ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]) {
+      localStorage.setItem("aqla-daily-check-in-prompt-" + key + "-" + id, "shown");
+    }
     localStorage.setItem("aqla_tour_done_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "1");
   }, globe);
 

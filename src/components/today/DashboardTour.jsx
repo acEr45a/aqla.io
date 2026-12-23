@@ -27,7 +27,7 @@ export default function DashboardTour({ open, onClose, onFinished }) {
 
   if (!open || !step) return null;
 
-  const finish = async () => {
+  const finish = async (skipped = false) => {
     onClose();
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -35,7 +35,7 @@ export default function DashboardTour({ open, onClose, onFinished }) {
         localStorage.setItem(`aqla_tour_done_${session.user.id}`, "true");
       }
     } catch { /* non-critical */ }
-    if (onFinished) onFinished();
+    if (!skipped) onFinished?.();
   };
   const next = () => (index === TOUR_STEPS.length - 1 ? finish() : setIndex(index + 1));
 
@@ -49,13 +49,13 @@ export default function DashboardTour({ open, onClose, onFinished }) {
     <div className="fixed inset-0 z-[100]">
       {rect && (
         <>
-          <div className="absolute bg-background/85 backdrop-blur-[2px]" onClick={finish}
+          <div className="absolute bg-background/85 backdrop-blur-[2px]" onClick={() => finish(true)}
             style={{ top: 0, left: 0, right: 0, height: Math.max(0, rect.top - PAD) }} />
-          <div className="absolute bg-background/85 backdrop-blur-[2px]" onClick={finish}
+          <div className="absolute bg-background/85 backdrop-blur-[2px]" onClick={() => finish(true)}
             style={{ top: rect.bottom + PAD, left: 0, right: 0, bottom: 0 }} />
-          <div className="absolute bg-background/85 backdrop-blur-[2px]" onClick={finish}
+          <div className="absolute bg-background/85 backdrop-blur-[2px]" onClick={() => finish(true)}
             style={{ top: rect.top - PAD, left: 0, width: Math.max(0, rect.left - PAD), height: rect.height + PAD * 2 }} />
-          <div className="absolute bg-background/85 backdrop-blur-[2px]" onClick={finish}
+          <div className="absolute bg-background/85 backdrop-blur-[2px]" onClick={() => finish(true)}
             style={{ top: rect.top - PAD, left: rect.right + PAD, right: 0, height: rect.height + PAD * 2 }} />
           <div
             className="absolute rounded-2xl border-2 border-primary/70 pointer-events-none transition-all duration-300"
@@ -74,7 +74,7 @@ export default function DashboardTour({ open, onClose, onFinished }) {
           <h3 className="mt-2 font-display text-xl text-foreground">{step.title}</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
           <div className="mt-5 flex items-center justify-between gap-3">
-            <button onClick={finish} className="text-xs text-muted-foreground hover:text-foreground">Skip tour</button>
+            <button onClick={() => finish(true)} className="text-xs text-muted-foreground hover:text-foreground">Skip tour</button>
             <div className="flex gap-2">
               {index > 0 && <Button variant="outline" size="sm" onClick={() => setIndex(index - 1)}>Back</Button>}
               <Button size="sm" onClick={next}>{index === TOUR_STEPS.length - 1 ? "Finish" : "Next"}</Button>
