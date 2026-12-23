@@ -50,7 +50,7 @@ const Docs = lazy(() => import('@/pages/Docs'));
 const AdminDashboard = lazy(() => import('@/pages/AdminDashboard'));
 const CommunityInsights = lazy(() => import('@/pages/CommunityInsights'));
 const AdminSecurityGate = lazy(() => import('@/components/admin/AdminSecurityGate'));
-const ClinicalInboxPage = lazy(() => import('@/pages/ClinicalInboxPage'));
+const InboxPage = lazy(() => import('@/pages/InboxPage'));
 
 const PageLoader = () => (
   <div className="fixed inset-0 flex items-center justify-center bg-[#06080c] z-50">
@@ -142,7 +142,7 @@ const AuthenticatedApp = () => {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsOfUse />} />
         <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
-          <Route path="/inbox" element={<StaffRoute><ClinicalInboxPage /></StaffRoute>} />
+          <Route path="/inbox" element={<StaffRoute><InboxPage /></StaffRoute>} />
           <Route path="/assessment" element={<Assessment />} />
           <Route path="/analysis" element={<Analysis />} />
           <Route element={<AppLayout />}>
