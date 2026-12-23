@@ -2,7 +2,7 @@ export const CHAPTERS = [
   {
     id: "goals",
     title: "Your goals",
-    subtitle: "What matters most to you right now.",
+    subtitle: "Choose a goal, then rate your recent experience.",
     domains: ["focus", "learning_capacity"],
     questions: [
       { key: "goal", type: "choice", label: "Which outcome matters most to you right now?", options: [
@@ -17,7 +17,7 @@ export const CHAPTERS = [
   {
     id: "rhythm",
     title: "Your daily rhythm",
-    subtitle: "When your mind is at its best — and worst.",
+    subtitle: "Compare your energy and concentration at different times of day.",
     domains: ["mental_energy"],
     questions: [
       { key: "sharp_time", type: "choice", label: "At what time do you usually feel mentally sharpest?", options: [
@@ -33,7 +33,7 @@ export const CHAPTERS = [
   {
     id: "sleep",
     title: "Sleep and recovery",
-    subtitle: "How your brain restores itself.",
+    subtitle: "Think about your usual bedtime and how rested you feel when you wake up.",
     domains: ["sleep_recovery"],
     questions: [
       { key: "restored", type: "scale", label: "How often do you wake feeling restored?", low: "Almost never", high: "Almost always" },
@@ -47,7 +47,7 @@ export const CHAPTERS = [
   {
     id: "stress",
     title: "Stress and emotional load",
-    subtitle: "How pressure shapes your cognition.",
+    subtitle: "Think about interruptions and how you feel under pressure.",
     domains: ["stress_regulation", "cognitive_resilience"],
     questions: [
       { key: "stress", type: "scale", label: "How high is your typical daily stress?", low: "Very low", high: "Very high" },
@@ -62,7 +62,7 @@ export const CHAPTERS = [
   {
     id: "lifestyle",
     title: "Substances and lifestyle",
-    subtitle: "What you're already running on.",
+    subtitle: "Consider your usual intake and activity.",
     domains: ["lifestyle_protection"],
     questions: [
       { key: "caffeine_cups", type: "choice", label: "How much caffeine do you consume daily?", options: [
