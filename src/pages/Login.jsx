@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef } from "react";
+import TurnstileWidget, { useCaptcha } from "@/components/common/TurnstileWidget";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiClient } from "@/api/apiClient";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
-import { getPublicSettings, executeV3, renderV2, getV2Response, verifyCaptchaToken } from "@/lib/captcha";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,10 +26,7 @@ export default function Login() {
   const raw = safeReturnTo();
   const returnTo = raw === "/" ? "/dashboard" : raw;
 
-  const [settings, setSettings] = useState(null);
-  const [showV2, setShowV2] = useState(false);
-  const v2Ref = useRef(null);
-  const [v2WidgetId, setV2WidgetId] = useState(null);
+  const captcha = useCaptcha();
 
   // If already authenticated, redirect to destination
   useEffect(() => {
@@ -76,38 +73,19 @@ export default function Login() {
     return () => { cancelled = true; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { getPublicSettings().then(setSettings).catch(() => {}); }, []);
-  useEffect(() => {
-    if (showV2 && v2Ref.current && settings?.captcha?.v2_site_key) {
-      setV2WidgetId(renderV2(v2Ref.current, settings.captcha.v2_site_key));
-    }
-  }, [showV2, settings]);
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (loading) return;
+    const captchaToken = captcha.consume();
+    if (!captchaToken) return;
     setLoading(true);
-    if (rememberEmail) localStorage.setItem("aqla_remembered_email", email);
-    else localStorage.removeItem("aqla_remembered_email");
     try {
-      if (!settings?.test_mode && settings?.captcha) {
-        if (showV2 && v2WidgetId != null) {
-          const v2Token = getV2Response(v2WidgetId);
-          if (!v2Token) { setError("Please complete the reCAPTCHA."); setLoading(false); return; }
-          const verify = await verifyCaptchaToken(v2Token, "v2");
-          if (!verify.success) { setError("reCAPTCHA verification failed. Try again."); setLoading(false); return; }
-        } else {
-          const v3Token = await executeV3(settings.captcha.v3_site_key, "login");
-          const verify = await verifyCaptchaToken(v3Token, "v3");
-          if (!verify.success || (verify.score ?? 1) < (verify.threshold ?? 0.5)) {
-            setShowV2(true);
-            setError("Please complete the security check below.");
-            setLoading(false);
-            return;
-          }
-        }
-      }
-      await apiClient.auth.loginViaEmailPassword(email, password);
+      if (rememberEmail) localStorage.setItem("aqla_remembered_email", email);
+      else localStorage.removeItem("aqla_remembered_email");
+    } catch { /* Storage is optional. */ }
+    try {
+      await apiClient.auth.loginViaEmailPassword(email, password, captchaToken);
       navigate(returnTo, { replace: true });
     } catch (err) {
       // Collision guard: an account created through Google has no password, so
@@ -118,6 +96,7 @@ export default function Login() {
       } else {
         setError(msg || "Invalid email or password");
       }
+      captcha.reset();
     } finally {
       setLoading(false);
     }
@@ -249,17 +228,12 @@ export default function Login() {
           <span className="text-[11px] text-muted-foreground/60">Encrypted session</span>
         </div>
 
-        {showV2 && (
-          <div className="space-y-2 pt-2">
-            <Label className="text-xs uppercase tracking-wider text-muted-foreground">Security Verification</Label>
-            <div ref={v2Ref} className="min-h-[78px] rounded-xl overflow-hidden" />
-          </div>
-        )}
+        <TurnstileWidget key={captcha.attempt} action="login" onToken={captcha.onToken} />
 
         <Button
           type="submit"
           className="w-full h-12 font-bold tracking-wide text-sm rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-[0_0_20px_hsl(75_82%_60%/0.25)] hover:shadow-[0_0_28px_hsl(75_82%_60%/0.4)] transition-all duration-200 mt-2"
-          disabled={loading}
+          disabled={loading || !captcha.ready}
         >
           {loading ? (
             <span className="flex items-center justify-center gap-2">

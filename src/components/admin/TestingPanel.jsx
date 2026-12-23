@@ -279,7 +279,7 @@ export default function TestingPanel() {
             <div>
               <p className="font-display text-foreground">Test Mode</p>
               <p className="text-xs text-muted-foreground mt-0.5 max-w-md">
-                Enables CAPTCHA bypass and landing-page skip for QA. This setting is global — disable when not actively testing.
+                Enables landing-page skip for QA. Authentication still requires verification. This setting is global — disable when not actively testing.
               </p>
             </div>
           </div>

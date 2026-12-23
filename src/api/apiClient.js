@@ -6,7 +6,6 @@ const TABLE_MAP = {
   AppSettings: 'app_settings',
   Assessment: 'assessments',
   BrainDomain: 'brain_domains',
-  CaptchaConfig: 'captcha_configs',
   ClinicalFlag: 'clinical_flags',
   ClinicianReview: 'clinician_reviews',
   CognitiveTest: 'cognitive_tests',
@@ -176,6 +175,11 @@ export const entities = new Proxy(
   }
 );
 
+function captchaOptions(captchaToken) {
+  if (typeof captchaToken !== 'string' || !captchaToken.trim()) throw new Error('Complete verification first.');
+  return { captchaToken };
+}
+
 export const auth = {
   async me() {
     const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -196,17 +200,18 @@ export const auth = {
     };
   },
 
-  async loginViaEmailPassword(email, password) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  async loginViaEmailPassword(email, password, captchaToken) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password, options: captchaOptions(captchaToken) });
     if (error) throw error;
     return data;
   },
 
-  async register({ email, password, full_name, ...metadata }) {
+  async register({ email, password, captchaToken, full_name, ...metadata }) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
+        ...captchaOptions(captchaToken),
         data: { full_name, ...metadata },
       },
     });
@@ -256,7 +261,7 @@ export const auth = {
   async resetPassword(emailOrObj, options = {}) {
     const email = typeof emailOrObj === 'string' ? emailOrObj : emailOrObj?.email;
     const redirectTo = options?.redirectTo || (typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined);
-    const { data, error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    const { data, error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo, ...captchaOptions(options.captchaToken) });
     if (error) throw error;
     return data;
   },
@@ -277,8 +282,8 @@ export const auth = {
     return data;
   },
 
-  async resendOtp(email) {
-    const { data, error } = await supabase.auth.resend({ type: 'signup', email });
+  async resendOtp(email, captchaToken) {
+    const { data, error } = await supabase.auth.resend({ type: 'signup', email, options: captchaOptions(captchaToken) });
     if (error) throw error;
     return data;
   },
@@ -622,10 +627,6 @@ export const functions = {
       }
     }
 
-    if (functionName === 'verifyCaptcha') {
-      return { data: { success: true, score: 0.9 }, success: true, score: 0.9 };
-    }
-
     if (functionName === 'getMemberData') {
       const { user_id } = payload;
       let targetId = user_id;
@@ -697,14 +698,6 @@ export const functions = {
       if (action === 'demote') {
         await supabase.from('profiles').update({ role: 'user' }).eq('id', target_user_id);
         return { success: true };
-      }
-      if (action === 'getCaptcha') {
-        const { data } = await supabase.from('captcha_configs').select('*').limit(1).maybeSingle();
-        return data || {};
-      }
-      if (action === 'saveCaptcha') {
-        const { data } = await supabase.from('captcha_configs').upsert([config]).select().single();
-        return data;
       }
       if (action === 'logs') {
         const { data } = await supabase.from('super_admin_logs').select('*').order('timestamp', { ascending: false }).limit(50);

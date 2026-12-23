@@ -29,7 +29,7 @@ export default function TestModeToggle() {
         <div className="rounded-xl bg-primary/10 p-2 text-primary"><Beaker className="h-4 w-4" /></div>
         <div>
           <p className="font-display text-foreground">Test Mode</p>
-          <p className="text-xs text-muted-foreground mt-0.5 max-w-md">For thorough QA testing only. Enables the Landing skip button and CAPTCHA bypass. Disable when not testing. Invisible to public users.</p>
+          <p className="text-xs text-muted-foreground mt-0.5 max-w-md">For thorough QA testing only. Enables the Landing skip button. Authentication still requires verification. Disable when not testing. Invisible to public users.</p>
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0">

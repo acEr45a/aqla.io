@@ -1,16 +1,16 @@
-import React, { useState, useEffect, useRef } from "react";
+import TurnstileWidget, { useCaptcha } from "@/components/common/TurnstileWidget";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiClient } from "@/api/apiClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserPlus, Mail, Lock, Loader2 } from "lucide-react";
-import { getPublicSettings, executeV3, renderV2, getV2Response, verifyCaptchaToken } from "@/lib/captcha";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { toast } from "@/components/ui/use-toast";
-import { safeReturnTo } from "@/lib/authReturnTo";
+import { safeReturnTo, dashboardDestination } from "@/lib/authReturnTo";
 import SignupLegalNotice from "@/components/legal/SignupLegalNotice";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -24,10 +24,7 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
-  const [settings, setSettings] = useState(null);
-  const [showV2, setShowV2] = useState(false);
-  const v2Ref = useRef(null);
-  const [v2WidgetId, setV2WidgetId] = useState(null);
+  const captcha = useCaptcha();
 
   // If already authenticated, redirect to destination
   useEffect(() => {
@@ -36,13 +33,6 @@ export default function Register() {
     }
   }, [isAuthenticated, isLoadingAuth, navigate]);
 
-  useEffect(() => { getPublicSettings().then(setSettings).catch(() => {}); }, []);
-  useEffect(() => {
-    if (showV2 && v2Ref.current && settings?.captcha?.v2_site_key) {
-      setV2WidgetId(renderV2(v2Ref.current, settings.captcha.v2_site_key));
-    }
-  }, [showV2, settings]);
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -50,26 +40,13 @@ export default function Register() {
       setError("Passwords do not match");
       return;
     }
+    if (loading) return;
+    const captchaToken = captcha.consume();
+    if (!captchaToken) return;
     setLoading(true);
     try {
-      if (!settings?.test_mode && settings?.captcha) {
-        if (showV2 && v2WidgetId != null) {
-          const v2Token = getV2Response(v2WidgetId);
-          if (!v2Token) { setError("Please complete the reCAPTCHA."); setLoading(false); return; }
-          const verify = await verifyCaptchaToken(v2Token, "v2");
-          if (!verify.success) { setError("reCAPTCHA verification failed. Try again."); setLoading(false); return; }
-        } else {
-          const v3Token = await executeV3(settings.captcha.v3_site_key, "register");
-          const verify = await verifyCaptchaToken(v3Token, "v3");
-          if (!verify.success || (verify.score ?? 1) < (verify.threshold ?? 0.5)) {
-            setShowV2(true);
-            setError("Please complete the security check below.");
-            setLoading(false);
-            return;
-          }
-        }
-      }
-      await apiClient.auth.register({ email, password });
+      await apiClient.auth.register({ email, password, captchaToken });
+      captcha.reset();
       setShowOtp(true);
     } catch (err) {
       // Collision guard: existing account (possibly created via Google) — send
@@ -80,6 +57,7 @@ export default function Register() {
       } else {
         setError(msg || "Registration failed");
       }
+      captcha.reset();
     } finally {
       setLoading(false);
     }
@@ -103,15 +81,22 @@ export default function Register() {
   };
 
   const handleResend = async () => {
+    if (loading) return;
+    const captchaToken = captcha.consume();
+    if (!captchaToken) return;
+    setLoading(true);
     setError("");
     try {
-      await apiClient.auth.resendOtp(email);
+      await apiClient.auth.resendOtp(email, captchaToken);
       toast({
         title: "Code sent",
         description: "Check your email for the new code.",
       });
     } catch (err) {
       setError(err.message || "Failed to resend code");
+    } finally {
+      captcha.reset();
+      setLoading(false);
     }
   };
 
@@ -169,9 +154,10 @@ export default function Register() {
             "Verify"
           )}
         </Button>
+        <TurnstileWidget key={captcha.attempt} action="resend" onToken={captcha.onToken} />
         <p className="text-center text-sm text-muted-foreground mt-4">
           Didn't receive the code?{" "}
-          <button onClick={handleResend} className="text-primary font-medium hover:underline">
+          <button disabled={loading || !captcha.ready} onClick={handleResend} className="text-primary font-medium hover:underline">
             Resend
           </button>
         </p>
@@ -271,13 +257,8 @@ export default function Register() {
             />
           </div>
         </div>
-        {showV2 && (
-          <div className="space-y-2">
-            <Label>Security check</Label>
-            <div ref={v2Ref} className="min-h-[78px]" />
-          </div>
-        )}
-        <Button type="submit" className="w-full h-12 font-medium" disabled={loading}>
+        <TurnstileWidget key={captcha.attempt} action="register" onToken={captcha.onToken} />
+        <Button type="submit" className="w-full h-12 font-medium" disabled={loading || !captcha.ready}>
           {loading ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />

@@ -1,3 +1,4 @@
+import TurnstileWidget, { useCaptcha } from "@/components/common/TurnstileWidget";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { apiClient } from "@/api/apiClient";
@@ -9,19 +10,26 @@ import AuthLayout from "@/components/AuthLayout";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
+  const captcha = useCaptcha();
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
+    const captchaToken = captcha.consume();
+    if (!captchaToken) return;
     setLoading(true);
     try {
-      await apiClient.auth.resetPasswordRequest(email);
+      setError("");
+      await apiClient.auth.resetPasswordRequest(email, { captchaToken });
+      setSent(true);
     } catch {
-      // Always show success regardless
+      captcha.reset();
+      setError("Could not request a reset link. Verify again and retry.");
     } finally {
       setLoading(false);
-      setSent(true);
     }
   };
 
@@ -59,7 +67,9 @@ export default function ForgotPassword() {
               />
             </div>
           </div>
-          <Button type="submit" className="w-full h-12 font-medium" disabled={loading}>
+          <TurnstileWidget key={captcha.attempt} action="forgotpassword" onToken={captcha.onToken} />
+          {error && <p role="alert">{error}</p>}
+          <Button type="submit" className="w-full h-12 font-medium" disabled={loading || !captcha.ready}>
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
