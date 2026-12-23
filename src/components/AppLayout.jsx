@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Outlet, NavLink, useLocation } from "react-router-dom";
 
-const STAFF_ROLES = ["admin", "super_admin", "clinician"];
 import GuestTestSync from "@/components/GuestTestSync";
 import AqlaAssistant from "@/components/coach/AqlaAssistant";
 import ReassessmentPrompt from "@/components/ReassessmentPrompt";
@@ -12,7 +11,7 @@ import UserAccountBox from "@/components/UserAccountBox";
 import MobileNav from "@/components/nav/MobileNav";
 import AqlaLogo from "@/components/AqlaLogo";
 import { Sun, Radar, ClipboardList, FlaskConical, TrendingUp, MessageCircle, Gamepad2, Settings, ShieldCheck, Stethoscope, History, Mail } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/lib/AuthContext";
 import { apiClient } from "@/api/apiClient";
 import { getPublicSettings } from "@/lib/captcha";
 import { getVisitMeta } from "@/lib/visitMeta";
@@ -39,21 +38,11 @@ const PRIMARY_NAV = NAV.filter((item) => PRIMARY_ROUTES.includes(item.to)).map(m
 const SECONDARY_NAV = NAV.filter((item) => !PRIMARY_ROUTES.includes(item.to)).map(mobileItem);
 
 export default function AppLayout() {
-  const [role, setRole] = useState(null);
+  const { user, isStaff } = useAuth();
   const [testMode, setTestMode] = useState(false);
   const { pathname } = useLocation();
   const onAdmin = pathname.startsWith("/admin");
   const onCoach = pathname === "/coach";
-  useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session?.user) {
-        setRole("user");
-        return;
-      }
-      const { data: profile } = await supabase.from("profiles").select("role").eq("id", session.user.id).maybeSingle();
-      setRole(profile?.role || "user");
-    }).catch(() => setRole("user"));
-  }, []);
   useEffect(() => {
     getPublicSettings().then((s) => setTestMode(!!s.test_mode)).catch(() => {});
   }, []);
@@ -66,14 +55,13 @@ export default function AppLayout() {
       ...meta,
     }, false).catch(() => {});
   }, [pathname]);
-  const isStaff = STAFF_ROLES.includes(role);
   const extraNav = [];
-  if (role === "clinician" || role === "admin" || role === "super_admin") {
-    extraNav.push({ to: "/inbox", label: "Clinical Inbox", icon: Mail });
-    extraNav.push({ to: "/clinician", label: "Clinician", icon: Stethoscope });
-  }
-  if (role === "admin" || role === "super_admin") {
+  if (isStaff) {
+    extraNav.push({ to: "/inbox", label: "Inbox", icon: Mail });
     extraNav.push({ to: "/admin", label: "Admin", icon: ShieldCheck });
+  }
+  if (isStaff || user?.role === "clinician") {
+    extraNav.push({ to: "/clinician", label: "Clinician", icon: Stethoscope });
   }
   const nav = [...NAV, ...extraNav];
   const primaryNav = nav.filter((item) => PRIMARY_ROUTES.includes(item.to)).map(mobileItem);
@@ -112,7 +100,7 @@ export default function AppLayout() {
       </aside>
 
       <main className="md:pl-56 pb-24 md:pb-10">
-        {testMode && (role === "admin" || role === "clinician") && (
+        {testMode && isStaff && (
           <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-center text-xs text-amber-300">
             Test Mode is ON. QA bypass features are active. Disable it in the admin console when not testing.
           </div>

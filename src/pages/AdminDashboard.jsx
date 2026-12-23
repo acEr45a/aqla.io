@@ -56,7 +56,7 @@ export default function AdminDashboard() {
       if (!session?.user) return setAllowed(false);
       const { data: profile } = await supabase.from("profiles").select("role").eq("id", session.user.id).maybeSingle();
       const role = profile?.role || "user";
-      if (role !== "admin" && role !== "clinician") {
+      if (role !== "admin" && role !== "super_admin") {
         return setAllowed(false);
       }
       setAllowed(true);
