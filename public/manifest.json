@@ -1,21 +1,17 @@
 {
   "short_name": "AQLA",
-  "name": "AQLA — Personal Brain Operating System",
+  "name": "AQLA — Your cognitive story",
   "icons": [
     {
-      "src": "/images/brain/glass_brain.png",
-      "type": "image/png",
-      "sizes": "192x192"
-    },
-    {
-      "src": "/images/brain/glass_brain.png",
-      "type": "image/png",
-      "sizes": "512x512"
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
     }
   ],
   "start_url": "/dashboard",
-  "background_color": "#0c0d0e",
-  "theme_color": "#0c0d0e",
+  "background_color": "#0B1013",
+  "theme_color": "#0B1013",
   "display": "standalone",
-  "orientation": "portrait"
+  "orientation": "portrait",
+  "description": "Try two attention experiments. Sign in to compare saved runs and keep a private timeline of focus, learning and recovery."
 }
