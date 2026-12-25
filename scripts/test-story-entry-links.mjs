@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const source = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
+const register = source("src/pages/Register.jsx"), login = source("src/pages/Login.jsx");
+assert.ok(register.includes('navigate(showOtp ? signupDestination : memberDestination'));
+assert.ok(register.includes('loginWithProvider("google", signupDestination)'));
+assert.ok(register.includes('apiClient.auth.verifyOtp({ email, token: otpCode, type: "signup" })'));
+assert.ok(register.includes('apiClient.auth.register({ email, password, captchaToken })'));
+assert.ok(register.includes('<SignupLegalNotice />'));
+assert.ok(login.includes('authPageDestination(window.location.search, raw, "/mind")'));
+assert.ok(!login.includes('neural telemetry'));
+assert.ok(login.includes('apiClient.auth.loginViaEmailPassword(email, password, captchaToken)'));
+assert.ok(register.includes('to={"/login?returnTo=" + encodeURIComponent(memberDestination)}'));
+console.log("Story auth entry checks passed");

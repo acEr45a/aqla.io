@@ -13,6 +13,7 @@ import GoogleIcon from "@/components/GoogleIcon";
 import TypewriterHeading from "@/components/auth/TypewriterHeading";
 import { useAuth } from "@/lib/AuthContext";
 import { safeReturnTo, dashboardDestination } from "@/lib/authReturnTo";
+import { authPageDestination } from "../../shared/onboarding/handoff.js";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -22,11 +23,11 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberEmail, setRememberEmail] = useState(() => !!localStorage.getItem("aqla_remembered_email"));
   const [error, setError] = useState("");
+  const captcha = useCaptcha();
   const [loading, setLoading] = useState(false);
   const raw = safeReturnTo();
-  const returnTo = raw === "/" ? "/dashboard" : raw;
+  const returnTo = authPageDestination(window.location.search, raw, "/mind");
 
-  const captcha = useCaptcha();
 
   // If already authenticated, redirect to destination
   useEffect(() => {
@@ -71,7 +72,9 @@ export default function Login() {
       }
     })();
     return () => { cancelled = true; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
+
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -119,14 +122,14 @@ export default function Login() {
       title={<TypewriterHeading />}
       subtitle={
         <span className="text-muted-foreground/80 text-xs sm:text-sm tracking-wide">
-          Authenticate to decrypt your <strong className="font-semibold text-foreground">neural telemetry</strong>
+          Sign in to continue your private story.
         </span>
       }
       footer={
         <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
           <span>Don't have an account?</span>
           <Link
-            to={"/register" + (raw !== "/" ? "?returnTo=" + encodeURIComponent(raw) : "")}
+            to={"/register" + (new URLSearchParams(window.location.search).get("returnTo") ? "?returnTo=" + encodeURIComponent(raw) : "")}
             className="text-primary font-bold hover:text-primary/80 transition-colors underline-offset-4 hover:underline"
           >
             Create one
@@ -148,7 +151,7 @@ export default function Login() {
           <div className="w-full border-t border-border/60" />
         </div>
         <div className="relative flex justify-center text-xs uppercase tracking-widest font-mono">
-          <span className="bg-card px-3 text-muted-foreground/70">or with email</span>
+          <span className="bg-card px-3 text-muted-foreground">or with email</span>
         </div>
       </div>
 
@@ -174,7 +177,7 @@ export default function Login() {
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="pl-10 h-12 bg-secondary/30 border-border/70 rounded-xl font-medium placeholder:text-muted-foreground/40 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 hover:border-border transition-all"
+              className="pl-10 h-12 bg-secondary/30 border-border/70 rounded-xl font-medium placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 hover:border-border transition-all"
               required
             />
           </div>
@@ -198,7 +201,7 @@ export default function Login() {
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="pl-10 pr-11 h-12 bg-secondary/30 border-border/70 rounded-xl font-medium placeholder:text-muted-foreground/40 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 hover:border-border transition-all"
+              className="pl-10 pr-11 h-12 bg-secondary/30 border-border/70 rounded-xl font-medium placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 hover:border-border transition-all"
               required
             />
             <button
@@ -213,19 +216,16 @@ export default function Login() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-1">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="remember-email"
-              checked={rememberEmail}
-              onCheckedChange={setRememberEmail}
-              className="data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground border-border/80"
-            />
-            <Label htmlFor="remember-email" className="text-xs font-normal text-muted-foreground cursor-pointer select-none">
-              Remember email
-            </Label>
-          </div>
-          <span className="text-[11px] text-muted-foreground/60">Encrypted session</span>
+        <div className="flex items-center gap-2 pt-1">
+          <Checkbox
+            id="remember-email"
+            checked={rememberEmail}
+            onCheckedChange={setRememberEmail}
+            className="data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground border-border/80"
+          />
+          <Label htmlFor="remember-email" className="text-xs font-normal text-muted-foreground cursor-pointer select-none">
+            Remember email
+          </Label>
         </div>
 
         <TurnstileWidget key={captcha.attempt} action="login" onToken={captcha.onToken} />
@@ -250,4 +250,4 @@ export default function Login() {
       </form>
     </AuthLayout>
   );
-}
+}

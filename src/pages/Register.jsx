@@ -10,9 +10,10 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { toast } from "@/components/ui/use-toast";
-import { safeReturnTo, dashboardDestination } from "@/lib/authReturnTo";
+import { safeReturnTo } from "@/lib/authReturnTo";
 import SignupLegalNotice from "@/components/legal/SignupLegalNotice";
 import { useAuth } from "@/lib/AuthContext";
+import { authPageDestination } from "../../shared/onboarding/handoff.js";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -21,17 +22,22 @@ export default function Register() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const captcha = useCaptcha();
   const [loading, setLoading] = useState(false);
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
-  const captcha = useCaptcha();
+  const validatedReturnTo = safeReturnTo();
+  const signupDestination = authPageDestination(window.location.search, validatedReturnTo, "/start");
+  const memberDestination = authPageDestination(window.location.search, validatedReturnTo, "/mind");
 
   // If already authenticated, redirect to destination
   useEffect(() => {
     if (!isLoadingAuth && isAuthenticated) {
-      navigate("/dashboard", { replace: true });
+      navigate(showOtp ? signupDestination : memberDestination, { replace: true });
     }
-  }, [isAuthenticated, isLoadingAuth, navigate]);
+  }, [isAuthenticated, isLoadingAuth, showOtp, signupDestination, memberDestination, navigate]);
+
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -71,8 +77,7 @@ export default function Register() {
       if (result?.access_token) {
         apiClient.auth.setToken(result.access_token);
       }
-      const raw = safeReturnTo();
-      navigate(raw === "/" ? "/assessment" : raw, { replace: true });
+      navigate(signupDestination, { replace: true });
     } catch (err) {
       setError(err.message || "Invalid verification code");
     } finally {
@@ -102,9 +107,8 @@ export default function Register() {
 
   const handleGoogle = async () => {
     setError("");
-    const raw = safeReturnTo();
     try {
-      await apiClient.auth.loginWithProvider("google", raw === "/" ? dashboardDestination() : raw);
+      await apiClient.auth.loginWithProvider("google", signupDestination);
     } catch (err) {
       setError(err?.message || "Google sign-up could not start. Please try again.");
     }
@@ -169,12 +173,12 @@ export default function Register() {
     <AuthLayout
       icon={UserPlus}
       title="Create your account"
-      subtitle="Sign up to get started"
+      subtitle="Save your private story and continue across devices."
       footer={
         <>
           Already have an account?{" "}
           <Link
-            to={"/login" + (safeReturnTo() !== "/" ? "?returnTo=" + encodeURIComponent(safeReturnTo()) : "")}
+            to={"/login?returnTo=" + encodeURIComponent(memberDestination)}
             className="text-primary font-medium hover:underline"
           >
             Log in

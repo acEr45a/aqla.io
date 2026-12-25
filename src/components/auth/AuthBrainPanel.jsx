@@ -1,6 +1,6 @@
 import React, { useRef, useMemo, useEffect } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Points, PointMaterial, Environment } from "@react-three/drei";
+import { Points, PointMaterial } from "@react-three/drei";
 import { EffectComposer, Bloom, ChromaticAberration } from "@react-three/postprocessing";
 import { BlendFunction } from "postprocessing";
 import * as THREE from "three";
@@ -9,10 +9,10 @@ import AqlaLogo from "@/components/AqlaLogo";
 /* ═══════════════════════════════════════════
    Constants & Palette
    ═══════════════════════════════════════════ */
-const LIME      = new THREE.Color().setHSL(75 / 360, 0.82, 0.55);
-const LIME_DARK = new THREE.Color().setHSL(75 / 360, 0.6, 0.25);
-const CYAN      = new THREE.Color().setHSL(185 / 360, 0.85, 0.5);
-const DEEP      = new THREE.Color().setHSL(26 / 360, 0.14, 0.04);
+// Match the sRGB tokens in src/index.css before Three.js converts to linear light.
+const LIME = new THREE.Color(0xC9F24E);
+const SAGE = new THREE.Color(0x89A89A);
+const SLATE = new THREE.Color(0x19262B);
 
 /* ═══════════════════════════════════════════
    Brain geometry — stylised dual-hemisphere
@@ -170,7 +170,7 @@ function BrainMesh({ mouseRef, scrollYRef }) {
       {/* Main brain — dark transparent glass */}
       <mesh ref={meshRef} geometry={geo}>
         <meshPhysicalMaterial
-          color={new THREE.Color(0x0a1a0a)}
+          color={SLATE}
           roughness={0.15}
           metalness={0.3}
           transmission={0.6}
@@ -180,7 +180,6 @@ function BrainMesh({ mouseRef, scrollYRef }) {
           opacity={0.55}
           clearcoat={1}
           clearcoatRoughness={0.05}
-          envMapIntensity={1.5}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -252,7 +251,7 @@ function NeuralArcs() {
       {arcsRef.current.map((geo, i) => (
         <lineSegments key={i} geometry={geo}>
           <lineBasicMaterial
-            color={i % 2 === 0 ? LIME : CYAN}
+            color={i % 2 === 0 ? LIME : SAGE}
             transparent
             opacity={0.5}
             blending={THREE.AdditiveBlending}
@@ -363,7 +362,7 @@ function CoreGlow() {
       <mesh ref={ref2}>
         <sphereGeometry args={[1.2, 32, 32]} />
         <meshBasicMaterial
-          color={CYAN}
+          color={SAGE}
           transparent
           opacity={0.03}
           blending={THREE.AdditiveBlending}
@@ -382,10 +381,10 @@ function Scene({ mouseRef, scrollYRef }) {
     <>
       {/* Lighting for glass refraction */}
       <ambientLight intensity={0.15} />
-      <directionalLight position={[5, 5, 5]} intensity={0.6} color="#ffffff" />
-      <directionalLight position={[-4, -2, 3]} intensity={0.3} color={CYAN} />
+      <directionalLight position={[5, 5, 5]} intensity={0.6} color="#E5EBE4" />
+      <directionalLight position={[-4, -2, 3]} intensity={0.3} color={SAGE} />
       <pointLight position={[0, 0, 0]} intensity={1.2} color={LIME} distance={4} decay={2} />
-      <pointLight position={[2, 1, -2]} intensity={0.4} color={CYAN} distance={6} decay={2} />
+      <pointLight position={[2, 1, -2]} intensity={0.4} color={SAGE} distance={6} decay={2} />
       <spotLight
         position={[0, 4, 3]}
         angle={0.5}
@@ -396,8 +395,7 @@ function Scene({ mouseRef, scrollYRef }) {
         decay={2}
       />
 
-      {/* HDR environment for glass reflections */}
-      <Environment preset="night" />
+      <directionalLight position={[-3, 4, -4]} intensity={1.1} color={LIME} />
 
       <BrainMesh mouseRef={mouseRef} scrollYRef={scrollYRef} />
       <NeuralArcs />
@@ -448,7 +446,7 @@ export default function AuthBrainPanel({ scrollYRef }) {
       ref={containerRef}
       className="relative w-full h-full overflow-hidden"
       style={{
-        background: "radial-gradient(ellipse at 40% 50%, hsl(75 20% 6% / 0.6), hsl(26 14% 3%) 70%)",
+        background: "radial-gradient(ellipse at 40% 50%, var(--aqla-slate), var(--aqla-graphite) 70%)",
       }}
     >
       <Canvas
@@ -465,7 +463,7 @@ export default function AuthBrainPanel({ scrollYRef }) {
       <div
         className="absolute inset-y-0 right-0 w-32 pointer-events-none"
         style={{
-          background: "linear-gradient(to right, transparent, hsl(26 14% 6%) 90%)",
+          background: "linear-gradient(to right, transparent, var(--aqla-graphite) 90%)",
         }}
       />
 
@@ -473,7 +471,7 @@ export default function AuthBrainPanel({ scrollYRef }) {
       <div
         className="absolute inset-x-0 top-0 h-32 pointer-events-none"
         style={{
-          background: "linear-gradient(to bottom, hsl(26 14% 3% / 0.8), transparent)",
+          background: "linear-gradient(to bottom, hsl(var(--background) / 0.8), transparent)",
         }}
       />
 
@@ -481,7 +479,7 @@ export default function AuthBrainPanel({ scrollYRef }) {
       <div
         className="absolute inset-x-0 bottom-0 h-32 pointer-events-none"
         style={{
-          background: "linear-gradient(to top, hsl(26 14% 3% / 0.6), transparent)",
+          background: "linear-gradient(to top, hsl(var(--background) / 0.6), transparent)",
         }}
       />
 
@@ -489,7 +487,7 @@ export default function AuthBrainPanel({ scrollYRef }) {
       <div className="absolute bottom-8 left-8 z-10 flex flex-col gap-2">
         <AqlaLogo className="text-foreground/60" />
         <p className="text-[10px] text-muted-foreground/40 leading-snug max-w-[160px] tracking-wide uppercase">
-          Understand your brain.<br />Improve your life.
+          Focus, learning and recovery
         </p>
       </div>
 
@@ -497,7 +495,7 @@ export default function AuthBrainPanel({ scrollYRef }) {
       <div
         className="absolute top-0 left-0 w-[400px] h-[400px] pointer-events-none"
         style={{
-          background: "radial-gradient(circle at 0% 0%, hsl(75 60% 40% / 0.06), transparent 60%)",
+          background: "radial-gradient(circle at 0% 0%, hsl(var(--primary) / 0.06), transparent 60%)",
         }}
       />
 
@@ -505,7 +503,7 @@ export default function AuthBrainPanel({ scrollYRef }) {
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
-          background: "radial-gradient(ellipse at 40% 50%, transparent 30%, hsl(26 14% 3% / 0.7) 100%)",
+          background: "radial-gradient(ellipse at 40% 50%, transparent 30%, hsl(var(--background) / 0.7) 100%)",
         }}
       />
     </div>

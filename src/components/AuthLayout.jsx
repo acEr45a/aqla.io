@@ -1,7 +1,66 @@
-import React, { useRef, lazy, Suspense } from "react";
+import React, { useRef, useState, useEffect, lazy, Suspense } from "react";
+import AqlaLogo from "@/components/AqlaLogo";
 import { useLocoScroll } from "@/lib/LocoScrollProvider";
 
 const AuthBrainPanel = lazy(() => import("@/components/auth/AuthBrainPanel"));
+
+function StaticPanel() {
+  return (
+    <div
+      className="grid h-full place-items-center overflow-hidden"
+      style={{ background: "radial-gradient(ellipse at 40% 50%, var(--aqla-slate), var(--aqla-graphite) 70%)" }}
+    >
+      <div className="relative grid place-items-center w-2/3 aspect-square rounded-full border border-primary/10">
+        <div className="absolute inset-[12%] rounded-full border border-primary/15" />
+        <div className="absolute inset-[24%] rounded-full border border-primary/20" />
+        <AqlaLogo className="text-foreground" />
+      </div>
+    </div>
+  );
+}
+
+class DecorationBoundary extends React.Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? <StaticPanel /> : this.props.children;
+  }
+}
+
+function supportsWebGL2() {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2", { antialias: true });
+    if (!gl) return false;
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function Decoration({ scrollY }) {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const media = window.matchMedia("(min-width: 768px) and (prefers-reduced-motion: no-preference)");
+    const update = () => setEnabled(media.matches && supportsWebGL2());
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  if (!enabled) return <StaticPanel />;
+  return (
+    <Suspense fallback={<StaticPanel />}>
+      <AuthBrainPanel scrollYRef={scrollY} />
+    </Suspense>
+  );
+}
 
 /**
  * AuthLayout — Magnific-style split-panel shell.
@@ -16,35 +75,33 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
   const formRef = useRef(null);
 
   return (
-    <div className="min-h-screen flex" style={{ background: "hsl(26 14% 6%)" }}>
+    <div className="min-h-screen flex" style={{ background: "var(--aqla-graphite)" }}>
 
       {/* ── LEFT: 3D brain panel (hidden on mobile) ── */}
-      <div className="hidden md:block md:w-[60%] relative flex-shrink-0 sticky top-0 h-screen">
-        <Suspense fallback={
-          <div className="w-full h-full animate-pulse" style={{ background: "hsl(26 14% 5%)" }} />
-        }>
-          <AuthBrainPanel scrollYRef={scrollY} />
-        </Suspense>
+      <div aria-hidden="true" className="hidden md:block md:w-[60%] relative flex-shrink-0 sticky top-0 h-screen">
+        <DecorationBoundary>
+          <Decoration scrollY={scrollY} />
+        </DecorationBoundary>
       </div>
 
       {/* ── RIGHT: Form panel ── */}
       <div
         ref={formRef}
         className="flex-1 md:w-[40%] overflow-y-auto relative"
-        style={{ background: "hsl(26 14% 3%)" }}
+        style={{ background: "var(--aqla-graphite)" }}
       >
         {/* subtle left border line */}
         <div
           className="hidden md:block absolute left-0 inset-y-0 w-px pointer-events-none z-10"
-          style={{ background: "linear-gradient(to bottom, transparent, hsl(75 82% 60% / 0.15), transparent)" }}
+          style={{ background: "linear-gradient(to bottom, transparent, hsl(var(--primary) / 0.15), transparent)" }}
         />
 
         <div className="min-h-screen flex flex-col items-center justify-center px-6 py-12 relative aqla-grain">
           {/* Subtle background glow behind the form */}
           <div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] pointer-events-none"
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] max-w-full h-[500px] pointer-events-none"
             style={{
-              background: "radial-gradient(circle, hsl(75 60% 40% / 0.04) 0%, transparent 60%)",
+              background: "radial-gradient(circle, hsl(var(--primary) / 0.04) 0%, transparent 60%)",
             }}
           />
 
@@ -72,12 +129,12 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
 
             {/* Form card - Premium Glassmorphism */}
             <div
-              className="rounded-3xl p-8 space-y-6"
+              className="rounded-3xl p-5 sm:p-8 md:p-5 lg:p-8 space-y-6"
               style={{
-                background: "linear-gradient(160deg, hsl(26 11% 9% / 0.6), hsl(26 14% 5% / 0.8))",
-                border: "1px solid hsl(75 20% 60% / 0.1)",
-                borderTop: "1px solid hsl(75 40% 60% / 0.2)",
-                boxShadow: "0 25px 50px -12px hsl(26 14% 1% / 0.8), inset 0 1px 0 hsl(0 0% 100% / 0.05)",
+                background: "linear-gradient(160deg, hsl(var(--card) / 0.85), hsl(var(--background) / 0.7))",
+                border: "1px solid hsl(var(--border) / 0.8)",
+                borderTop: "1px solid hsl(var(--muted-foreground) / 0.3)",
+                boxShadow: "0 25px 50px -12px hsl(var(--background) / 0.8), inset 0 1px 0 hsl(var(--foreground) / 0.05)",
                 backdropFilter: "blur(24px)",
               }}
             >
