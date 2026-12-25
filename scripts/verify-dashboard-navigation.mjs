@@ -21,7 +21,9 @@ for (const [width,role] of [[320,"user"],[1366,"user"],[390,"admin"],[1366,"supe
  await p.waitForURL(origin+"/history");
  try {
   await p.locator("#member-content .aqla-wait").waitFor({timeout:5000});
-  assert(await nav.isVisible());
+  // The mobile sheet can briefly hide Main from the accessibility tree as it closes.
+  await nav.waitFor({state:"visible",timeout:3000});
+  assert(await p.locator("#member-content .aqla-wait").isVisible(), "Main should return before the held route finishes loading");
   const style=await p.locator('.aqla-route-glint').evaluate(el=>[getComputedStyle(el).display,getComputedStyle(el).pointerEvents]);
   assert(width<768?style[0]==="none":style[1]==="none");
  } finally {release()}

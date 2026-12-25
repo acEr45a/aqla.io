@@ -226,7 +226,8 @@ function ArrowController({ owner }) {
           <div>
             <p className="fl-label">Arrow experiment</p>
             <h1 ref={heading} tabIndex={-1}>When the arrows disagree, <em>what changes for you?</em></h1>
-            <p>Follow the middle arrow. Press the left or right arrow key, or tap the matching button.</p>
+            <p>Does it take longer to answer when the surrounding arrows point the other way?</p>
+              <p>Follow the middle arrow. Press the left or right arrow key, or tap the matching button.</p>
           </div>
           <figure>
             <div className="fl-examples">
@@ -246,7 +247,7 @@ function ArrowController({ owner }) {
           </fieldset>
           <div className="fl-start">
             <button className="fl-primary" onClick={() => practice(0)}>Start practice <ArrowRight aria-hidden="true" /></button>
-            <p>2 untimed examples, then 24 trials in 36 seconds</p>
+            <p>2 untimed examples, then 24 trials in 36 seconds. Afterward, compare speed and accuracy and replay individual trials.</p>
           </div>
         </div>
       ) : phase === "practice" ? (

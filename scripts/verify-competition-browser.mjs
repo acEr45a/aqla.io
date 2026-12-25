@@ -100,6 +100,7 @@ async function check(browser, { width, height, webgl, reduced, touch }) {
     await fits();
 
     await page.locator('#experiment a[href="/experiment"]').click();
+    await page.getByText("Does it take longer to answer when the surrounding arrows point the other way?", { exact: true }).waitFor({ timeout: 3500 });
     const phase = value => page.locator('main[data-phase="' + value + '"]');
     await phase("intro").waitFor();
     const guestStorage = () => page.evaluate(() => [Object.entries(localStorage), Object.entries(sessionStorage)]);
