@@ -37,10 +37,12 @@
     --muted-foreground: 148 9.202% 68.039%;
     --accent: 163 15% 18%;
     --accent-foreground: 111.429 14.894% 90.784%;
-    --destructive: 8 70% 58%;
-    --destructive-foreground: 0 0% 98%;
+    --success: 151 40% 70%;
+    --warning: 42 87% 70%;
+    --destructive: 8 90% 74%;
+    --destructive-foreground: var(--background);
     --border: 157.5 13.115% 23.922%;
-    --input: 157.5 13.115% 23.922%;
+    --input: 155 10% 46%;
     --ring: 75 86.316% 62.745%;
     --chart-1: 75 82% 60%;
     --chart-2: 224 90% 70%;
@@ -70,6 +72,18 @@
   body {
     @apply bg-background text-foreground font-body antialiased;
     letter-spacing: -0.01em;
+    accent-color: var(--aqla-lime);
+  }
+  :where(input, select, textarea, button) {
+    font: inherit;
+  }
+  ::selection {
+    background-color: var(--aqla-lime);
+    color: var(--aqla-graphite);
+  }
+  input:autofill {
+    -webkit-text-fill-color: var(--aqla-stone);
+    box-shadow: inset 0 0 0 1000px var(--aqla-slate);
   }
   h1, h2, h3, h4 {
     @apply font-display;

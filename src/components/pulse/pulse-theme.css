@@ -1,6 +1,6 @@
 .pulse-page {
-  --pulse-muted: #9aada4;
-  --pulse-divider: #2b3935;
+  --pulse-muted: var(--aqla-muted);
+  --pulse-divider: var(--aqla-border);
   color: var(--aqla-stone);
   background: var(--aqla-graphite);
   min-height: calc(100vh - 2rem);
@@ -11,13 +11,13 @@
 .pulse-page h1,
 .pulse-page h2 {
   font-family: var(--font-display);
-  font-weight: 500;
-  color: #f3f7f2;
+  font-weight: 400;
+  color: var(--aqla-stone);
   letter-spacing: -.035em;
 }
 
 .pulse-page h1 {
-  font-size: clamp(40px, 5vw, 72px);
+  font-size: clamp(30px, 4vw, 40px);
   line-height: 1.05;
   margin: 0 0 20px;
 }
@@ -58,7 +58,7 @@
   border-bottom: 1px solid var(--pulse-divider);
 }
 
-.pulse-status strong { color: #f3f7f2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pulse-status strong { color: var(--aqla-stone); font-weight: 600; font-variant-numeric: tabular-nums; }
 .pulse-right { padding-top: 20px; }
 .pulse-right h2 { font-size: 20px; margin: 0 0 14px; }
 .pulse-right p { font-size: 12px; line-height: 1.8; color: var(--pulse-muted); }
@@ -93,7 +93,7 @@
 .pulse-preview { border-left: 2px solid var(--aqla-lime); padding: 10px 16px; color: var(--aqla-lime); font-size: 13px; line-height: 1.7; margin-bottom: 28px; }
 .pulse-events { list-style: none; padding: 0; margin: 0; }
 .pulse-events li { font-size: 13px; line-height: 1.65; padding: 13px 0; border-bottom: 1px solid var(--pulse-divider); }
-.pulse-events time { display: block; color: var(--pulse-muted); font-size: 11px; }
+.pulse-events time { display: block; color: var(--pulse-muted); font-size: 12px; }
 .pulse-empty { padding: 10px 0 22px; font-size: 13px; color: var(--pulse-muted); line-height: 1.8; }
 .pulse-sources { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--pulse-divider); }
 .pulse-sources p { margin: 6px 0; }

@@ -17,16 +17,16 @@ export default function OpsJobCard({ job }) {
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm text-foreground">{job.name}</p>
         {healthy ? (
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7BC950]" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
         ) : (
-          <AlertTriangle className="h-4 w-4 shrink-0 text-[#E8C63A]" />
+          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
         )}
       </div>
       <p className="mt-1 text-[11px] text-muted-foreground">{job.detail}</p>
       <p className="mt-3 font-display text-2xl text-foreground tabular-nums">{job.total}</p>
       <div className="mt-1 flex items-baseline justify-between text-[11px] text-muted-foreground">
         <span>{when(job.last)}</span>
-        {job.failed > 0 && <span className="text-[#E8C63A]">{job.failed} need attention</span>}
+        {job.failed > 0 && <span className="text-warning">{job.failed} need attention</span>}
       </div>
     </div>
   );

@@ -4,7 +4,7 @@
   --cog-stone: var(--aqla-stone, #e5ebe4);
   --cog-sage: var(--aqla-sage, #89a89a);
   --cog-lime: var(--aqla-lime, #c9f24e);
-  font-family: Outfit, sans-serif;
+  font-family: var(--font-body);
   font-synthesis: none;
   font-weight: 400;
   color: var(--cog-stone);

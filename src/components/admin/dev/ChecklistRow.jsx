@@ -15,7 +15,7 @@ export default function ChecklistRow({ idea, onCycleStatus, onDelete }) {
         <button onClick={() => onCycleStatus(idea, NEXT[idea.status] || "in_progress")}
           className="mt-0.5 shrink-0 text-muted-foreground hover:text-foreground" title="Cycle status">
           {done ? <Check className="h-4 w-4 text-primary" />
-            : idea.status === "in_progress" ? <Loader2 className="h-4 w-4 text-[#F2C04E]" />
+            : idea.status === "in_progress" ? <Loader2 className="h-4 w-4 text-warning" />
             : <Circle className="h-4 w-4" />}
         </button>
         <div className="min-w-0 flex-1 cursor-pointer" onClick={() => setOpen(true)}>

@@ -1,12 +1,10 @@
-@font-face { font-family: Outfit; src: url('/fonts/outfit/outfit-latin-variable.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap;
-}
 .mind-dialog-overlay { position: fixed; inset: 0; z-index: 100; background: #000b; }
-.mind-dialog-content { max-height: calc(100dvh - 32px); overflow-y: auto; font-family: Outfit,sans-serif; color: #e5ebe4; position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 101; max-width: 430px; width: calc(100% - 40px); padding: 32px; background: #19262b; border: 1px solid #89a89a66; border-radius: 22px; }
+.mind-dialog-content { max-height: calc(100dvh - 32px); overflow-y: auto; font-family: var(--font-body); color: var(--aqla-stone); position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 101; max-width: 430px; width: calc(100% - 40px); padding: 32px; background: var(--aqla-slate); border: 1px solid #89a89a66; border-radius: 22px; }
 .mind-dialog-content h2 { font-size: 28px; letter-spacing: -.04em; margin: 0 0 20px; font-weight: 400; }
 .mind-dialog-content p { font-size: 14px; line-height: 1.7; color: #bbcebd; }
 .mind-dialog-content>div { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 25px; }
 .mind-dialog-content button { font-family: inherit; cursor: pointer; }
-.mind-dialog-content button:focus-visible { outline: 2px solid #c9f24e; outline-offset: 4px; }
+.mind-dialog-content button:focus-visible { outline: 2px solid var(--aqla-lime); outline-offset: 4px; }
 .mind-dialog-content button:disabled { opacity: .42; cursor: not-allowed; }
 .mind-workspace { color-scheme: dark; padding: clamp(16px,3svh,32px) 32px; max-width: 1900px; margin: auto; }
 .mind-preview-banner { padding: 12px 18px; color: #d9e8bd; background: #27321a; border: 1px solid #72944755; border-radius: 12px; font-size: 13px; margin-bottom: 25px; display: flex; justify-content: space-between; gap: 20px; }
@@ -16,7 +14,7 @@
 .mind-heading p { margin: 0; color: #a9bdb0; font-size: 16px; }
 .mind-header-controls { display: flex; gap: 10px; flex-wrap: wrap; }
 .mind-header-controls .cog-segment button { padding: 9px 17px; }
-.mind-status { padding: 15px 20px; background: #19262b; border: 1px solid #89a89a40; border-radius: 13px; display: flex; align-items: center; gap: 20px; font-size: 13px; color: #b7caba; line-height: 1.55; margin-bottom: 20px; }
+.mind-status { padding: 15px 20px; background: var(--aqla-slate); border: 1px solid #89a89a40; border-radius: 13px; display: flex; align-items: center; gap: 20px; font-size: 13px; color: #b7caba; line-height: 1.55; margin-bottom: 20px; }
 .mind-status.is-error { border-color: #bfa46c; color: #e9d6ad; }
 .mind-status>span { flex: 1; }
 .mind-status button,.mind-scene-toolbar button,.mind-pose button,.mind-detail-heading button,.mind-secondary { background: transparent; border: 1px solid #89a89a40; border-radius: 12px; color: #d6e3d8; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 9px 15px; }
@@ -98,7 +96,7 @@
 .mind-recovery-panel>div { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
 .mind-recovery-panel button { min-height: 75px; min-width: 100px; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; background: #0b101355; border: 1px solid #89a89a40; border-radius: 15px; color: #c8dcc5; font-size: 12px; }
 .mind-discard { position: fixed; inset: 0; z-index: 100; background: #000b; display: grid; place-items: center; padding: 25px; }
-.mind-discard>div { max-width: 430px; padding: 32px; background: #19262b; border: 1px solid #89a89a66; border-radius: 22px; }
+.mind-discard>div { max-width: 430px; padding: 32px; background: var(--aqla-slate); border: 1px solid #89a89a66; border-radius: 22px; }
 .mind-discard h2 { font-size: 28px; margin: 0 0 20px; }
 .mind-discard p { font-size: 14px; line-height: 1.7; color: #bbcebd; }
 .mind-discard button { margin-top: 20px; margin-right: 10px; }

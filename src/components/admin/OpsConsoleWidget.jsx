@@ -468,7 +468,7 @@ export default function OpsConsoleWidget() {
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-warning" />
                   <select
                     value={selectedReasoningByMode[mode]}
                     onChange={(e) =>

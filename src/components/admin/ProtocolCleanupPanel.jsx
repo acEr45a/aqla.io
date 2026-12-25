@@ -64,7 +64,7 @@ export default function ProtocolCleanupPanel() {
 
       {error && <p className="mt-4 text-xs text-destructive">{error}</p>}
       {done != null && (
-        <p className="mt-4 flex items-center gap-1.5 text-xs text-[#7BC950]">
+        <p className="mt-4 flex items-center gap-1.5 text-xs text-success">
           <CheckCircle2 className="h-3.5 w-3.5" /> Removed {done} protocol record(s).
         </p>
       )}

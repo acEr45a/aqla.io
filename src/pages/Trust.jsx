@@ -134,7 +134,7 @@ export default function Trust() {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel className="min-h-11">Cancel</AlertDialogCancel>
-                <AlertDialogAction disabled={disabled} onClick={deleteRecords} className="min-h-11 bg-destructive text-primary-foreground hover:bg-destructive hover:brightness-110">
+                <AlertDialogAction disabled={disabled} onClick={deleteRecords} className="min-h-11 bg-destructive text-destructive-foreground hover:bg-destructive hover:brightness-110">
                   Delete these records
                 </AlertDialogAction>
               </AlertDialogFooter>

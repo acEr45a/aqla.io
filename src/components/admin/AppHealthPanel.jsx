@@ -5,9 +5,9 @@ import CopyButton from "@/components/ui/copy-button";
 import { Activity, CheckCircle2, AlertTriangle, XCircle, Loader2, RefreshCw, Wrench } from "lucide-react";
 
 const STATUS_ICON = {
-  pass: <CheckCircle2 className="h-4 w-4 text-[#7BC950]" />,
-  warn: <AlertTriangle className="h-4 w-4 text-[#E8C63A]" />,
-  fail: <XCircle className="h-4 w-4 text-[#E5533C]" />,
+  pass: <CheckCircle2 className="h-4 w-4 text-success" />,
+  warn: <AlertTriangle className="h-4 w-4 text-warning" />,
+  fail: <XCircle className="h-4 w-4 text-destructive" />,
 };
 
 export default function AppHealthPanel() {

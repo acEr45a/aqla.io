@@ -70,7 +70,7 @@
   stroke-dasharray: 5 4;
 }
 .mind-trend-series circle {
-  stroke: var(--cog-graphite, #0b1013);
+  stroke: var(--cog-graphite, var(--aqla-graphite));
 }
 .mind-trend-series button {
   flex: 1 1 0;

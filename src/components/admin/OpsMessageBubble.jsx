@@ -128,11 +128,11 @@ function ConfirmationActionCard({ confirmation, onConfirmAction, accent }) {
   };
 
   return (
-    <div className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+    <div className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs">
       <div className="flex items-start gap-2">
-        <ShieldAlert className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+        <ShieldAlert className="h-4 w-4 text-warning shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">
-          <div className="font-semibold text-amber-300">Action Approval Required</div>
+          <div className="font-semibold text-warning">Action Approval Required</div>
           <p className="mt-1 text-foreground/90 text-xs">{confirmation.prompt}</p>
 
           {confirmation.params && (
@@ -145,7 +145,7 @@ function ConfirmationActionCard({ confirmation, onConfirmAction, accent }) {
             {decided ? (
               <span className="inline-flex items-center gap-1 font-medium text-[11px] text-muted-foreground">
                 {decided === "approved" ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                 ) : (
                   <XCircle className="h-3.5 w-3.5 text-destructive" />
                 )}
@@ -156,7 +156,7 @@ function ConfirmationActionCard({ confirmation, onConfirmAction, accent }) {
                 <button
                   onClick={() => handleDecision(true)}
                   disabled={processing}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 text-[11px] font-medium text-white transition-colors hover:bg-emerald-500 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1 text-[11px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
                 >
                   {processing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
                   Confirm & Run
@@ -265,7 +265,7 @@ export default function OpsMessageBubble({
           <button
             onClick={() => onFlag?.(message)}
             disabled={flagged}
-            className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-muted-foreground transition-colors hover:text-[#E8A28F] disabled:opacity-100"
+            className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-muted-foreground transition-colors hover:text-destructive disabled:opacity-100"
           >
             <Flag
               className="h-3 w-3"

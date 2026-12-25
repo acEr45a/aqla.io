@@ -200,7 +200,7 @@ export default function AttachmentViewerModal({ attachment, open, onClose }) {
                   <FileText className="h-12 w-12 text-primary/60 mx-auto mb-3" />
                   <p className="text-sm text-foreground font-medium">{attachment.name}</p>
                   <p className="text-xs text-muted-foreground mt-1">PDF ready for download and local inspection.</p>
-                  <Button onClick={handleDownload} className="mt-4 bg-primary text-black font-semibold">
+                  <Button onClick={handleDownload} className="mt-4 bg-primary text-primary-foreground font-semibold">
                     <Download className="h-4 w-4 mr-1.5" /> Download PDF
                   </Button>
                 </div>
@@ -219,7 +219,7 @@ export default function AttachmentViewerModal({ attachment, open, onClose }) {
               <p className="text-xs text-muted-foreground mt-1">
                 {attachment.type || "Document file"} · {formatSize(attachment.size)}
               </p>
-              <Button onClick={handleDownload} className="mt-4 bg-primary text-black font-semibold">
+              <Button onClick={handleDownload} className="mt-4 bg-primary text-primary-foreground font-semibold">
                 <Download className="h-4 w-4 mr-1.5" /> Download File
               </Button>
             </div>

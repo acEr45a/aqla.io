@@ -1,7 +1,7 @@
 .cog-flow {
   isolation: isolate;
   position: relative;
-  background: linear-gradient(#0b1013, #0c1619 30%, #0b1013 75%);
+  background: linear-gradient(var(--aqla-graphite), #0c1619 30%, var(--aqla-graphite) 75%);
 }
 .cog-thread {
   position: absolute;

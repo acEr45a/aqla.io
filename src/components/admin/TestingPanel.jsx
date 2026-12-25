@@ -22,8 +22,8 @@ const PRESETS = [
     key: "peak",
     label: "Peak Performer",
     icon: Zap,
-    color: "text-emerald-400",
-    bg: "bg-emerald-500/10",
+    color: "text-success",
+    bg: "bg-success/10",
     config: {
       role: "user",
       archetype: "peak_performer",
@@ -36,8 +36,8 @@ const PRESETS = [
     key: "fatigued",
     label: "Fatigued Member",
     icon: Moon,
-    color: "text-amber-400",
-    bg: "bg-amber-500/10",
+    color: "text-warning",
+    bg: "bg-warning/10",
     config: {
       role: "user",
       archetype: "fatigued_member",
@@ -373,7 +373,7 @@ export default function TestingPanel() {
       <section className="aqla-panel overflow-hidden rounded-2xl">
         <div className="p-5 flex items-center justify-between">
           <div className="flex items-start gap-3">
-            <div className="rounded-xl bg-emerald-500/10 p-2 text-emerald-400"><Beaker className="h-4 w-4" /></div>
+            <div className="rounded-xl bg-success/10 p-2 text-success"><Beaker className="h-4 w-4" /></div>
             <div>
               <p className="font-display text-foreground">Test Accounts</p>
               <p className="text-xs text-muted-foreground mt-0.5">{accounts.length} account{accounts.length !== 1 ? "s" : ""} registered</p>
@@ -424,7 +424,7 @@ export default function TestingPanel() {
                       </td>
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-success">
                             <Beaker className="h-2.5 w-2.5" /> TEST
                           </span>
                           <div>
@@ -450,7 +450,7 @@ export default function TestingPanel() {
                             className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded-lg"
                             title="Copy passcode"
                           >
-                            {copiedId === acc.id ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                            {copiedId === acc.id ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
                           </button>
                         </div>
                       </td>

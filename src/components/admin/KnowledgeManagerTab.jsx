@@ -258,7 +258,7 @@ export default function KnowledgeManagerTab({ accent = "#C9F24E" }) {
                         >
                           {catConfig.label}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-400">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-md border border-success/40 bg-success/10 text-success">
                           <CheckCircle2 className="h-2.5 w-2.5" />
                           Vectorized
                         </span>
@@ -311,7 +311,7 @@ export default function KnowledgeManagerTab({ accent = "#C9F24E" }) {
         {/* Vector Search Simulator Drawer */}
         <div className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-border/50 bg-card/20 p-4 flex flex-col overflow-y-auto">
           <div className="flex items-center gap-2 mb-2">
-            <Sparkles className="h-4 w-4 text-amber-400" />
+            <Sparkles className="h-4 w-4 text-warning" />
             <h3 className="text-xs font-semibold text-foreground uppercase tracking-wider">
               RAG Retrieval Simulator
             </h3>
@@ -359,7 +359,7 @@ export default function KnowledgeManagerTab({ accent = "#C9F24E" }) {
                       <span className="font-semibold text-foreground truncate text-[11px]">
                         #{i + 1} {match.title}
                       </span>
-                      <span className="font-mono text-[10px] font-bold text-emerald-400 shrink-0">
+                      <span className="font-mono text-[10px] font-bold text-success shrink-0">
                         {Math.round((match.similarity || 0.5) * 100)}%
                       </span>
                     </div>
