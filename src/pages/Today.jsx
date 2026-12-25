@@ -1,44 +1,41 @@
+import PageLoader from "@/components/common/PageLoader";
 import React, { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
-import { apiClient } from "@/api/apiClient";
-import CheckInDialog from "@/components/today/CheckInDialog";
-import WeeklySummary from "@/components/today/WeeklySummary";
-import AddToCalendarCard from "@/components/today/AddToCalendarCard";
-import VoiceChatCard from "@/components/today/VoiceChatCard";
-import DashboardTour from "@/components/today/DashboardTour";
-import FirstCheckInWelcome from "@/components/today/FirstCheckInWelcome";
-import FormulaLogisticsCard from "@/components/today/FormulaLogisticsCard";
-import DailyPlanPdfButton from "@/components/today/DailyPlanPdfButton";
-import EvidenceActionCard from "@/components/evidence/EvidenceActionCard";
-import RecommendationModal from "@/components/today/RecommendationModal";
-import StreakBadge from "@/components/today/StreakBadge";
-import { LIFESTYLE_EVIDENCE } from "@/lib/lifestyleEvidence";
 import { useAuth } from "@/lib/AuthContext";
 import useMemberPlans from "@/lib/useMemberPlans";
-import { ChevronDown, MessageCircle, ClipboardList, Sparkles } from "lucide-react";
+import CheckInDialog from "@/components/today/CheckInDialog";
+import AddToCalendarCard from "@/components/today/AddToCalendarCard";
+import DashboardTour from "@/components/today/DashboardTour";
+import FirstCheckInWelcome from "@/components/today/FirstCheckInWelcome";
+import DailyPlanPdfButton from "@/components/today/DailyPlanPdfButton";
+import EvidenceActionCard from "@/components/evidence/EvidenceActionCard";
+import { LIFESTYLE_EVIDENCE } from "@/lib/lifestyleEvidence";
+import { ChevronDown, ClipboardList } from "lucide-react";
 
 // Date-only ISO keys parse at UTC midnight. Format in UTC to preserve the recorded day.
 const dayLabel = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 
 function Signal({ label, value, color }) {
   return (
-    <div className="min-w-0">
-      <p className="text-[11px] uppercase tracking-widest text-muted-foreground truncate">{label}</p>
-      <p className="mt-1 font-display text-lg text-foreground tabular-nums" style={color ? { color } : {}}>{value}</p>
+    <div className="min-w-0 grid row-span-2 grid-rows-subgrid gap-y-1 [overflow-wrap:anywhere]">
+      <p className="text-[11px] uppercase tracking-wider text-muted-foreground text-balance">{label}</p>
+      <p className="font-display text-lg text-foreground tabular-nums" style={color ? { color } : {}}>{value}</p>
     </div>
   );
 }
 
 export default function Today() {
-  const { user } = useAuth();
-  return user?.id ? <MemberView key={user.id} user={user} /> : null;
+  const { user, isLoadingAuth } = useAuth();
+  if (isLoadingAuth) return <PageLoader inline label="Checking your account…" />;
+  if (!user?.id) return <p role="alert">Sign in to view your records.</p>;
+  return <MemberView key={user.id} user={user} />;
 }
 
 function MemberView({ user }) {
+  const reduceMotion = useReducedMotion();
   const { protocols, checkIns, loading, failed, reload: load, start, end } = useMemberPlans(user.id);
-  const [domains, setDomains] = useState([]);
   const [showSupport, setShowSupport] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
@@ -65,9 +62,6 @@ function MemberView({ user }) {
   }, []);
 
   useEffect(() => {
-    apiClient.entities.BrainDomain.list("-updated_date").then(setDomains);
-  }, []);
-  useEffect(() => {
     window.addEventListener("aqla:check-in-saved", load);
     window.addEventListener("aqla:protocol-changed", load);
     return () => {
@@ -76,7 +70,7 @@ function MemberView({ user }) {
     };
   }, []);
 
-  if (loading) return <p role="status">Loading records…</p>;
+  if (loading) return <PageLoader inline label="Loading records…" />;
   if (failed) return <p className="p-8" role="alert">Couldn’t load records. <button onClick={load}>Retry</button></p>;
   const protocol = protocols.find(item => item.status === "active");
   const latest = checkIns.at(-1);
@@ -85,14 +79,13 @@ function MemberView({ user }) {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const firstName = user?.full_name?.split(" ")[0] || "there";
-  const weakest = domains.length ? domains.reduce((a, b) => (b.score < a.score ? b : a)) : null;
   return (
     <div className="max-w-4xl mx-auto px-4 md:px-6 py-8 md:py-10">
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
+      <motion.div initial={reduceMotion ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
         <p className="text-xs text-muted-foreground tracking-widest uppercase">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
         <h1 className="mt-2 text-3xl md:text-4xl font-light text-foreground">{greeting}, {firstName}.</h1>
         <p className="mt-2 text-muted-foreground">
-          Your check-ins show how you felt on the days you recorded them.
+          Start a focus session or log a break. <Link data-tour="mind" to="/mind" className="inline-block text-primary underline">Your mind</Link>
         </p>
       </motion.div>
 
@@ -107,33 +100,31 @@ function MemberView({ user }) {
         </div>
       </section>
 
-      {/* Priority — only from real protocol data */}
-      {protocol && (
-        <div className="mt-8 rounded-3xl border border-primary/25 bg-primary/5 p-5 md:p-8">
-          <p className="text-xs uppercase tracking-widest text-primary flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5" /> Today's priority
-          </p>
-          <h2 className="mt-3 font-display text-2xl text-foreground">{protocol.actions?.[0]?.title || protocol.objective}</h2>
-          {protocol.actions?.[0]?.detail && (
-            <p className="mt-2 text-sm text-muted-foreground max-w-xl">{protocol.actions[0].detail}</p>
-          )}
-        </div>
-      )}
+      {/* Daily check-in */}
+      <div className="mt-4 grid sm:grid-cols-[2fr_1fr] gap-3">
+        <button data-tour="checkin" onClick={() => setCheckInOpen(true)} disabled={checkedInToday}
+          className={`text-left rounded-2xl p-5 border motion-safe:transition-colors ${checkedInToday ? "border-border/50 bg-card/40" : "border-primary/30 bg-primary/5 hover:bg-primary/10"}`}>
+          <p className="font-display text-foreground">{checkedInToday ? "Check-in complete" : "Daily check-in"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{checkedInToday ? "Your self-ratings are saved." : "Record your own ratings for today."}</p>
+        </button>
+        <nav aria-label="Task history and practice" data-tour="tasks" className="grid grid-cols-2 sm:grid-cols-1 gap-2">
+          <Link to="/tests" className="grid place-items-center min-h-11 rounded-xl bg-card text-sm hover:bg-secondary">Tasks</Link>
+          <Link to="/progress" className="grid place-items-center min-h-11 rounded-xl bg-card text-sm hover:bg-secondary">Results</Link>
+        </nav>
+      </div>
 
-      {/* Protocol actions */}
-      <div data-tour="protocol" className="mt-8">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-display text-lg text-foreground">Today's protocol</h3>
-          <div className="flex items-center gap-3">
-            {protocol && (
-              <Link to="/protocol" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5">
-                <ClipboardList className="w-3.5 h-3.5" /> {protocol.name}
-              </Link>
-            )}
-          </div>
-        </div>
-        {protocol ? (
-          <>
+      {protocol ? (
+        <section className="mt-8">
+          <h2 className="font-display text-lg">
+            <Link to="/protocol" className="inline-flex items-center gap-2 hover:underline">
+              <ClipboardList className="h-4 w-4 shrink-0" />
+              {protocol.name || "Your active protocol"}
+            </Link>
+          </h2>
+          {!protocol.actions?.length && protocol.objective && (
+            <p className="mt-2 text-sm text-muted-foreground">{protocol.objective}</p>
+          )}
+          <div className="mt-3">
             <div className="space-y-px rounded-2xl overflow-hidden border border-border/60">
               {(protocol.actions || []).slice(0, 3).map((a, i) => (
                 <div key={i} className="flex items-center gap-4 md:gap-5 bg-card/60 px-4 md:px-6 py-4 md:py-5">
@@ -148,8 +139,8 @@ function MemberView({ user }) {
             </div>
             {protocol.supporting_actions?.length > 0 && (
               <div className="mt-3">
-                <button onClick={() => setShowSupport(!showSupport)} className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-                  View supporting actions <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showSupport ? "rotate-180" : ""}`} />
+                <button aria-expanded={showSupport} onClick={() => setShowSupport(!showSupport)} className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+                  View supporting actions <ChevronDown className={`w-3.5 h-3.5 motion-safe:transition-transform ${showSupport ? "rotate-180" : ""}`} />
                 </button>
                 {showSupport && (
                   <ul className="mt-3 space-y-2 text-sm text-muted-foreground pl-1">
@@ -158,64 +149,25 @@ function MemberView({ user }) {
                 )}
               </div>
             )}
-          </>
-        ) : (
-          <div className="aqla-panel rounded-2xl p-6 md:p-8 text-center">
-            <p className="text-foreground">No active protocol yet.</p>
-            <p className="mt-1 text-sm text-muted-foreground">Daily check-ins are available without an assessment.</p>
-            <Link to="/assessment" className="inline-block mt-5 px-6 py-3 rounded-full bg-primary text-primary-foreground text-sm font-medium">Start Assessment</Link>
           </div>
-        )}
-      </div>
+          <div className="mt-4">
+            <DailyPlanPdfButton user={user} protocol={protocol} checkIns={checkIns} domains={[]} />
+          </div>
+        </section>
+      ) : (
+        <Link to="/protocols" className="mt-5 inline-block text-sm text-primary underline">Browse optional protocols</Link>
+      )}
 
-      {/* Check-in + coach */}
-      <div className="mt-8 grid md:grid-cols-2 gap-4">
-        <button data-tour="checkin" onClick={() => setCheckInOpen(true)} disabled={checkedInToday}
-          className={`text-left rounded-2xl p-6 border transition-colors ${checkedInToday ? "border-border/50 bg-card/40" : "border-primary/30 bg-primary/5 hover:bg-primary/10"}`}>
-          <p className="font-display text-foreground">{checkedInToday ? "Check-in complete" : "Daily check-in"}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{checkedInToday ? "Your self-ratings are saved." : "Record your own ratings for today."}</p>
-          <StreakBadge refreshKey={checkIns.length} />
-        </button>
-        <Link data-tour="coach" to="/coach" className="rounded-2xl p-6 border border-border/60 bg-card/40 hover:border-border transition-colors">
-          <p className="font-display text-foreground flex items-center gap-2"><MessageCircle className="w-4 h-4 text-primary" /> AQLA Intelligence</p>
-          <p className="mt-1 text-xs text-muted-foreground">Ask why your focus changed, what to adjust first, or what the evidence says.</p>
-        </Link>
-      </div>
-
-      {/* Evidence-backed daily actions */}
-      <div className="mt-8">
-        <h3 className="font-display text-lg text-foreground mb-1">Daily actions</h3>
-        <p className="text-xs text-muted-foreground mb-4">Evidence-backed habits that support your brain health. Tap any card to see the science.</p>
+      <details className="mt-6 border-t border-border/60 pt-4">
+        <summary className="cursor-pointer py-2 text-sm font-medium">Daily actions and reminders</summary>
+        {checkIns.length < 3 && <AddToCalendarCard protocol={protocol} />}
+        <p className="text-xs text-muted-foreground my-4">Choose a habit to explore the research behind it.</p>
         <div className="grid sm:grid-cols-2 gap-3">
           {LIFESTYLE_EVIDENCE.map((action) => (
             <EvidenceActionCard key={action.id} action={action} />
           ))}
         </div>
-      </div>
-
-      <FormulaLogisticsCard />
-
-      <VoiceChatCard />
-
-      {checkIns.length < 3 && <AddToCalendarCard protocol={protocol} />}
-
-      <WeeklySummary />
-
-      {/* Insight — derived from the user's own Brain Map */}
-      {weakest && (weakest.next_action || weakest.summary) && (
-        <div className="mt-8 border-l-2 border-primary/50 pl-5 py-1">
-          <p className="text-xs uppercase tracking-widest text-muted-foreground">Your current focus</p>
-          <p className="mt-2 text-sm text-foreground/90 leading-relaxed max-w-xl">
-            {weakest.domain_name} is your lowest domain at {Math.round(weakest.score)}. {weakest.next_action || weakest.summary}
-          </p>
-        </div>
-      )}
-
-      {protocol && (
-        <div className="mt-8">
-          <DailyPlanPdfButton user={user} protocol={protocol} checkIns={checkIns} domains={domains} />
-        </div>
-      )}
+      </details>
 
       {/* The tour owns the screen while it runs — nothing else may open over it. */}
       <CheckInDialog open={checkInOpen && !tourOpen} onOpenChange={setCheckInOpen} onSaved={load} />
@@ -226,7 +178,7 @@ function MemberView({ user }) {
         onBegin={() => { setShowWelcome(false); setCheckInOpen(true); }}
         onDismiss={() => setShowWelcome(false)}
       />
-      <RecommendationModal />
+
     </div>
   );
 }

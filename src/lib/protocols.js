@@ -54,19 +54,3 @@ export const PROTOCOL_FAMILIES = [
     evidence: "B — Moderate",
   },
 ];
-
-export function protocolFit(bottleneckKey) {
-  const fits = {
-    RESET: { status: "Recommended", reason: "Your current data indicates that sleep recovery is the dominant constraint. A behavior-first reset addresses the primary cause before any formula is evaluated." },
-    FLOW: { status: "Potentially suitable", reason: "May help if stress and overstimulation remain elevated after your recovery baseline stabilizes." },
-    DRIVE: { status: "Potentially suitable", reason: "Cognitive endurance support could be relevant once sleep timing is consistent." },
-    LEARN: { status: "Not currently recommended", reason: "Your current data is insufficient to evaluate memory-support needs." },
-    SPARK: { status: "Not currently recommended", reason: "Your current caffeine exposure and sleep pattern increase the likelihood of worsening evening recovery." },
-    DIGITAL: { status: "Not currently recommended", reason: "Digital environment restructuring may help if attention failures stem from workplace interruptions and screen fragmentation." },
-  };
-  if (bottleneckKey === "stress_regulation") {
-    fits.FLOW = { status: "Recommended", reason: "Your concentration difficulty appears more closely related to stress and overstimulation than low alertness." };
-    fits.RESET = { status: "Potentially suitable", reason: "Recovery consistency would strengthen stress regulation over time." };
-  }
-  return fits;
-}

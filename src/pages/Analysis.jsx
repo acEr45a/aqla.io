@@ -140,7 +140,7 @@ function Results({ owner, id }) {
         </div>
       </details>
       <div className="flex flex-wrap justify-center gap-6 text-primary">
-        <Link to="/map">Open map</Link>
+        <Link to="/mind">Open Story</Link>
         <Link to="/protocols">Browse optional plans</Link>
       </div>
     </>
