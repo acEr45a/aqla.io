@@ -9,7 +9,8 @@ const GRADE_META = {
 };
 
 export function GradeBadge({ grade }) {
-  const g = GRADE_META[grade] || GRADE_META.D;
+  const g = Object.hasOwn(GRADE_META, grade) ? GRADE_META[grade] : null;
+  if (!g) return <span className="text-xs text-muted-foreground">No grade listed</span>;
   return (
     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium"
       style={{ borderColor: `${g.color}55`, color: g.color }}>
@@ -20,33 +21,36 @@ export function GradeBadge({ grade }) {
 }
 
 export default function EvidencePassport({ ingredient }) {
+  const interactions = Array.isArray(ingredient.interactions)
+    ? ingredient.interactions.join(", ") : ingredient.interactions;
+  const references = [ingredient.references].flat().filter(ref => typeof ref === "string" && ref.trim());
   const rows = [
     ["Intended role", ingredient.role],
     ["Type of evidence", ingredient.evidence_type],
     ["Studied population", ingredient.studied_population],
     ["Effect size", ingredient.effect_size],
     ["Expected timeframe", ingredient.timeframe],
-    ["Limitations", ingredient.limitations],
-    ["Safety", ingredient.safety_info],
-    ["Interactions", (ingredient.interactions || []).join(", ") || "None documented"],
+    ["Limitations", ingredient.limitations || "Not listed"],
+    ["Safety", ingredient.safety_info || "Not listed"],
+    ["Interactions", interactions || "Not listed"],
     ["Last scientific review", ingredient.last_reviewed],
   ];
   return (
-    <div className="mt-4 border-t border-border/50 pt-4 space-y-3">
+    <div className="border-t border-border/50 pt-4 space-y-3">
       {rows.filter(([, v]) => v).map(([k, v]) => (
-        <div key={k} className="grid grid-cols-[140px_1fr] gap-4 text-sm">
+        <div key={k} className="grid gap-1 text-sm sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-4">
           <span className="text-muted-foreground text-xs pt-0.5">{k}</span>
           <span className="text-foreground/90 leading-relaxed">{v}</span>
         </div>
       ))}
-      {ingredient.references?.length > 0 && (
+      {references.length ? (
         <div className="pt-2">
           <p className="text-xs text-muted-foreground mb-2">Research references</p>
-          {ingredient.references.map((ref, i) => (
+          {references.map((ref, i) => (
             <p key={i} className="text-xs text-foreground/70 leading-relaxed">· {ref}</p>
           ))}
         </div>
-      )}
+      ) : <p className="text-xs text-muted-foreground">No references listed.</p>}
     </div>
   );
 }

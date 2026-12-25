@@ -1,78 +1,106 @@
 import React, { useEffect, useState } from "react";
-import { apiClient } from "@/api/apiClient";
-import { PROTOCOL_FAMILIES } from "@/lib/protocols";
+import { ChevronDown, Search } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import WorkspacePage from "@/components/common/WorkspacePage";
 import EvidencePassport, { GradeBadge } from "@/components/science/EvidencePassport";
-import { ChevronDown } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 
-export default function Science() {
-  const [ingredients, setIngredients] = useState(null);
-  const [open, setOpen] = useState(null);
+function IngredientLibrary() {
+  const [records, setRecords] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
-    apiClient.entities.Ingredient.list("name", 100).then(setIngredients);
-  }, []);
+    let cancelled = false;
+    async function load() {
+      const { data, error } = await supabase.from("ingredients")
+        .select("id,name,family,role,evidence_grade,evidence_type,studied_population,effect_size,timeframe,limitations,safety_info,interactions,references,last_reviewed")
+        .order("name", { ascending: true });
+      if (error || !Array.isArray(data)) throw new Error("Library unavailable");
+      if (!cancelled) setRecords(data);
+    }
+    load().catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [attempt]);
+
+  if (failed) return (
+    <div role="alert" className="text-sm">
+      <p>We couldn’t load the ingredient library.</p>
+      <button className="min-h-11 text-primary hover:underline focus-visible:outline-primary"
+        onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>
+        Try again
+      </button>
+    </div>
+  );
+  if (!records) return <p role="status" className="text-sm text-muted-foreground">Loading ingredients…</p>;
+  if (!records.length) return <p role="status" className="text-sm text-muted-foreground">No ingredient records are available yet.</p>;
+
+  const term = query.trim().toLowerCase();
+  const matches = records.filter(record => [record.name, record.role, record.family]
+    .some(value => value?.toLowerCase().includes(term)));
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-10">
-      <p className="text-xs text-muted-foreground tracking-widest uppercase">Evidence library</p>
-      <h1 className="mt-2 text-3xl md:text-4xl font-light text-foreground">The Evidence Passport</h1>
-      <p className="mt-3 text-muted-foreground max-w-xl text-sm leading-relaxed">
-        Every ingredient AQLA may recommend carries a graded evidence record — the type of studies, populations,
-        realistic effect sizes, limitations, and interactions. No stars. No fake percentages.
-      </p>
-
-      <div className="mt-6 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
-        {[["A", "Strong"], ["B", "Moderate"], ["C", "Emerging"], ["D", "Weak / mechanistic"]].map(([g, l]) => (
-          <span key={g} className="px-3 py-1.5 rounded-full border border-border">{g} — {l}</span>
+    <>
+      <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-4 focus-within:border-primary">
+        <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <input type="search" aria-label="Search ingredients" placeholder="Name, role or family"
+          value={query} onChange={event => setQuery(event.target.value)}
+          className="min-w-0 flex-1 bg-transparent py-3 text-base text-foreground outline-none placeholder:text-muted-foreground" />
+      </label>
+      <div className="flex min-h-14 items-center justify-between gap-2 text-sm">
+        <p role="status" className="text-muted-foreground">
+          {matches.length ? matches.length + (matches.length === 1 ? " ingredient" : " ingredients") : "No matches"}
+        </p>
+        {query && <button onClick={() => setQuery("")} className="min-h-11 text-primary hover:underline focus-visible:outline-primary">Clear search</button>}
+      </div>
+      <div className="divide-y divide-border rounded-2xl aqla-panel">
+        {matches.map(record => (
+          <details key={record.id} className="group [overflow-wrap:anywhere]">
+            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 focus-visible:outline-primary sm:p-5 [&::-webkit-details-marker]:hidden">
+              <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 flex-auto basis-48">
+                  <span className="block font-medium">{record.name}</span>
+                  <span className="mt-1 block text-sm text-muted-foreground">{[record.family, record.role].filter(Boolean).join(" · ")}</span>
+                </span>
+                <GradeBadge grade={record.evidence_grade} />
+              </span>
+              <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground group-open:rotate-180" />
+            </summary>
+            <div className="px-4 pb-5 sm:px-5">
+              <EvidencePassport ingredient={record} />
+            </div>
+          </details>
         ))}
       </div>
+    </>
+  );
+}
 
-      {ingredients === null ? (
-        <div className="mt-10 space-y-4">{[1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse bg-secondary/40 rounded-2xl" />)}</div>
-      ) : (
-        PROTOCOL_FAMILIES.map((fam) => {
-          const items = ingredients.filter((i) => i.family === fam.key);
-          if (!items.length) return null;
-          return (
-            <section key={fam.key} className="mt-12">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-2 h-2 rounded-full" style={{ background: fam.color }} />
-                <h2 className="font-display text-lg tracking-wide text-foreground">{fam.name}</h2>
-                <span className="text-xs text-muted-foreground">{fam.purpose}</span>
-              </div>
-              <div className="space-y-3">
-                {items.map((ing) => (
-                  <div key={ing.id} className="aqla-panel rounded-2xl p-5">
-                    <button onClick={() => setOpen(open === ing.id ? null : ing.id)} className="w-full flex items-center justify-between gap-4 text-left">
-                      <div>
-                        <p className="text-foreground font-medium text-sm">{ing.name}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{ing.role}</p>
-                      </div>
-                      <div className="flex items-center gap-3 shrink-0">
-                        <GradeBadge grade={ing.evidence_grade} />
-                        <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${open === ing.id ? "rotate-180" : ""}`} />
-                      </div>
-                    </button>
-                    <AnimatePresence>
-                      {open === ing.id && (
-                        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="overflow-hidden">
-                          <EvidencePassport ingredient={ing} />
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                ))}
-              </div>
-            </section>
-          );
-        })
-      )}
-
-      <p className="mt-14 text-[11px] text-muted-foreground leading-relaxed border-t border-border/50 pt-6">
-        Evidence grades reflect the strength of research in studied populations — not a guarantee of individual response.
-        AQLA measures your personal response through experiments before drawing conclusions.
-      </p>
-    </div>
+export default function Science() {
+  return (
+    <WorkspacePage eyebrow="Science" title="Evidence library"
+      description="A task records what happened during one attempt. A check-in records how you felt. Neither measures brain activity.">
+      <div className="grid gap-5 border-b border-border/70 pb-7 sm:grid-cols-2 sm:gap-10">
+        <section>
+          <h2 className="text-lg text-foreground">Practice tasks</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Reaction time is recorded in milliseconds. The attention task counts missed responses and false alarms separately.
+          </p>
+        </section>
+        <section>
+          <h2 className="text-lg text-foreground">Self-reports</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            You rate clarity, energy, sleep quality and stress from 1 to 10. Questionnaire results also come from your answers.
+          </p>
+        </section>
+      </div>
+      <section className="mt-7">
+        <h2 className="text-2xl font-light text-foreground">Ingredient library</h2>
+        <p className="mb-5 mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          Open a record to review the population studied, limitations and available sources. Grades describe the evidence in each record. They cannot predict your response.
+        </p>
+        <IngredientLibrary />
+      </section>
+    </WorkspacePage>
   );
 }

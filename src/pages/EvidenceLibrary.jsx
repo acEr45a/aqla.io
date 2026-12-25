@@ -1,68 +1,98 @@
 import React, { useEffect, useState } from "react";
-import { apiClient } from "@/api/apiClient";
+import { supabase } from "@/lib/supabase";
 import { PROTOCOL_FAMILIES } from "@/lib/protocols";
 import { LIFESTYLE_EVIDENCE } from "@/lib/lifestyleEvidence";
 import { COGNITIVE_TEST_EVIDENCE } from "@/lib/cognitiveTestEvidence";
+import WorkspacePage from "@/components/common/WorkspacePage";
 import EvidenceEntry from "@/components/evidence/EvidenceEntry";
+
+const views = [
+  { key: "ingredients", label: "Ingredients", short: "Ingredients" },
+  { key: "lifestyle", label: "Lifestyle factors", short: "Lifestyle" },
+  { key: "tests", label: "Cognitive tests", short: "Tests" },
+];
+
+function groupRecords(records, ingredients) {
+  const groups = new Map();
+  if (ingredients) {
+    for (const family of PROTOCOL_FAMILIES) {
+      groups.set(family.key, { title: family.name, items: [] });
+    }
+  }
+  for (const record of records) {
+    const label = ingredients ? record.family : record.category;
+    const key = (typeof label === "string" && label.trim()) || (ingredients ? "Other ingredients" : "Other records");
+    if (!groups.has(key)) groups.set(key, { title: key, items: [] });
+    groups.get(key).items.push(record);
+  }
+  return [...groups.values()].filter(group => group.items.length);
+}
 
 export default function EvidenceLibrary() {
   const [view, setView] = useState("ingredients");
   const [ingredients, setIngredients] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(null);
 
-  useEffect(() => { apiClient.entities.Ingredient.list("name", 100).then(setIngredients); }, []);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const { data, error } = await supabase.from("ingredients")
+        .select("id,name,family,role,evidence_grade,evidence_type,studied_population,effect_size,timeframe,limitations,safety_info,interactions,references,last_reviewed")
+        .order("name", { ascending: true });
+      if (error || !Array.isArray(data)) throw new Error("Library unavailable");
+      if (active) setIngredients(data);
+    }
+    load().catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt]);
 
-  const categories = view === "ingredients"
-    ? PROTOCOL_FAMILIES.map((family) => ({
-        key: family.key, title: family.name, subtitle: family.purpose,
-        items: (ingredients || []).filter((item) => item.family === family.key),
-      }))
-    : view === "lifestyle"
-    ? [...new Set(LIFESTYLE_EVIDENCE.map((item) => item.category))].map((category) => ({
-        key: category, title: category, subtitle: "Lifestyle factor",
-        items: LIFESTYLE_EVIDENCE.filter((item) => item.category === category),
-      }))
-    : [...new Set(COGNITIVE_TEST_EVIDENCE.map((item) => item.category))].map((category) => ({
-        key: category, title: category, subtitle: "Cognitive baseline",
-        items: COGNITIVE_TEST_EVIDENCE.filter((item) => item.category === category),
-      }));
+  const records = view === "ingredients" ? ingredients
+    : view === "lifestyle" ? LIFESTYLE_EVIDENCE : COGNITIVE_TEST_EVIDENCE;
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-10">
-      <p className="text-xs uppercase tracking-widest text-muted-foreground">Research index</p>
-      <h1 className="mt-2 text-3xl md:text-4xl font-light text-foreground">Evidence Library</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-        Review the clinical evidence, studied populations, realistic effect sizes, limitations, and research grades behind AQLA's ingredients and lifestyle factors.
-      </p>
-
-      <div className="mt-7 inline-flex rounded-full border border-border p-1">
-        {["ingredients", "lifestyle", "tests"].map((option) => (
-          <button key={option} onClick={() => { setView(option); setOpen(null); }}
-            className={`rounded-full px-5 py-2 text-xs capitalize transition-colors ${view === option ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-            {option === "lifestyle" ? "Lifestyle factors" : option === "tests" ? "Cognitive tests" : "Ingredients"}
+    <WorkspacePage eyebrow="Research index" title="Evidence library"
+      description="Open a record to review the populations studied, limitations and available references. Grades reflect the evidence described in each record. They cannot predict your individual results.">
+      <div role="group" aria-label="Evidence category"
+        className="grid max-w-lg grid-cols-3 gap-1 rounded-2xl border border-border p-1">
+        {views.map(({ key, label, short }) => (
+          <button key={key} type="button" aria-label={label} aria-pressed={view === key}
+            onClick={() => { setView(key); setOpen(null); }}
+            className={`min-h-11 rounded-xl px-1 text-xs font-medium sm:text-sm focus-visible:outline-primary ${view === key
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}>
+            <span className="sm:hidden">{short}</span>
+            <span className="hidden sm:inline">{label}</span>
           </button>
         ))}
       </div>
 
-      {view === "ingredients" && ingredients === null ? (
-        <div className="mt-10 space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-secondary/40" />)}</div>
-      ) : (
-        categories.filter((group) => group.items.length).map((group) => (
-          <section key={group.key} className="mt-10">
-            <div className="mb-4 flex items-baseline gap-3">
-              <h2 className="font-display text-lg text-foreground">{group.title}</h2>
-              <p className="text-xs text-muted-foreground">{group.subtitle}</p>
-            </div>
-            <div className="space-y-3">
-              {group.items.map((item) => <EvidenceEntry key={item.id} item={item} open={open === item.id} onToggle={() => setOpen(open === item.id ? null : item.id)} />)}
+      <div className="mt-8 space-y-8">
+        {view === "ingredients" && failed ? (
+          <div className="text-sm">
+            <p role="alert">We couldn’t load the ingredients. Lifestyle factors and cognitive tests are still available.</p>
+            <button type="button" className="min-h-11 text-primary hover:underline"
+              onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>
+              Try again
+            </button>
+          </div>
+        ) : !records ? (
+          <p role="status" className="text-sm text-muted-foreground">Loading ingredients…</p>
+        ) : !records.length ? (
+          <p role="status" className="text-sm text-muted-foreground">No records are available in this category yet.</p>
+        ) : groupRecords(records, view === "ingredients").map(group => (
+          <section key={group.title} className="[overflow-wrap:anywhere]">
+            <h2 className="mb-3 text-lg">{group.title}</h2>
+            <div className="aqla-panel divide-y divide-border rounded-2xl">
+              {group.items.map(item => (
+                <EvidenceEntry key={item.id} item={item} open={open === item.id}
+                  onToggle={() => setOpen(open === item.id ? null : item.id)} />
+              ))}
             </div>
           </section>
-        ))
-      )}
-
-      <p className="mt-14 border-t border-border/50 pt-6 text-xs leading-relaxed text-muted-foreground">
-        Research grades describe evidence strength in studied populations, not a guarantee of individual benefit. AQLA does not diagnose or replace medical care.
-      </p>
-    </div>
+        ))}
+      </div>
+    </WorkspacePage>
   );
 }

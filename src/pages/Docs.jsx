@@ -1,335 +1,221 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
+import { ArrowRight } from "lucide-react";
 import AqlaLogo from "@/components/AqlaLogo";
-import { 
-  ShieldCheck, 
-  Brain, 
-  Chrome, 
-  Layers, 
-  ArrowRight, 
-  Activity, 
-  Lock, 
-  Cpu, 
-  CheckCircle2, 
-  Sparkles,
-  ChevronRight
-} from "lucide-react";
+import WorkspacePage from "@/components/common/WorkspacePage";
 
-const SECTIONS = [
+const memberGuides = (isAuthenticated) => [
   {
     id: "how-it-works",
-    label: "How It Works",
-    icon: Brain,
-    badge: "Core Architecture",
-    title: "Precision Cognitive Optimization",
-    subtitle: "A continuous loop of measurement, analysis, and protocol delivery designed for high-performance mental output.",
-    content: (
-      <div className="space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/10 hover:border-lime-400/30 transition-colors group">
-            <div className="w-10 h-10 rounded-xl bg-lime-400/10 border border-lime-400/20 flex items-center justify-center text-lime-400 mb-4 group-hover:scale-105 transition-transform">
-              <Activity className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-semibold text-white mb-2">1. Continuous Tracking</h3>
-            <p className="text-xs text-white/60 leading-relaxed">
-              Standardized psychometric paradigms measure reaction variance, focus depth, executive control, and working memory in short daily sessions.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/10 hover:border-lime-400/30 transition-colors group">
-            <div className="w-10 h-10 rounded-xl bg-lime-400/10 border border-lime-400/20 flex items-center justify-center text-lime-400 mb-4 group-hover:scale-105 transition-transform">
-              <Cpu className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-semibold text-white mb-2">2. Dynamic Brain Mapping</h3>
-            <p className="text-xs text-white/60 leading-relaxed">
-              Real-time algorithms synthesize assessment signals into a 5-domain cognitive score matrix and interactive 3D neural map.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/10 hover:border-lime-400/30 transition-colors group">
-            <div className="w-10 h-10 rounded-xl bg-lime-400/10 border border-lime-400/20 flex items-center justify-center text-lime-400 mb-4 group-hover:scale-105 transition-transform">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <h3 className="text-base font-semibold text-white mb-2">3. Adaptive Protocols</h3>
-            <p className="text-xs text-white/60 leading-relaxed">
-              Personalized regimens (SPARK, RESTORE, HYPERFOCUS, NEUROSHIELD, FLOW) deliver targeted micro-habits calibrated to your readiness score.
-            </p>
-          </div>
-        </div>
-
-        <div className="p-6 rounded-2xl bg-gradient-to-r from-lime-400/[0.05] via-transparent to-transparent border border-lime-400/20">
-          <h4 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-lime-400"></span>
-            The 5 Cognitive Domains
-          </h4>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-2">
-            {[
-              { title: "Focus Depth", desc: "Sustained attention" },
-              { title: "Working Memory", desc: "Information retention" },
-              { title: "Executive Control", desc: "Response inhibition" },
-              { title: "Processing Speed", desc: "Cognitive velocity" },
-              { title: "Resilience", desc: "Stress recovery" }
-            ].map((d, i) => (
-              <div key={i} className="p-3 rounded-xl bg-white/[0.02] border border-white/5">
-                <span className="text-xs font-medium text-white block">{d.title}</span>
-                <span className="text-[10px] text-white/50 block mt-0.5">{d.desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    )
-  },
-  {
-    id: "data-privacy",
-    label: "Data & Privacy",
-    icon: ShieldCheck,
-    badge: "Security & Sovereignty",
-    title: "How We Protect Your Cognitive Data",
-    subtitle: "Your mental health metrics and assessment data belong entirely to you. We maintain strict privacy boundaries.",
-    content: (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/10 flex items-start gap-4">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-              <Lock className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-white mb-1">Encrypted & Isolated</h3>
-              <p className="text-xs text-white/60 leading-relaxed">
-                All data is encrypted in transit and at rest using enterprise industry standards. Strict access policies isolate your records so only authorized sessions can access your cognitive profile.
-              </p>
-            </div>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/10 flex items-start gap-4">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-white mb-1">Zero Data Monetization</h3>
-              <p className="text-xs text-white/60 leading-relaxed">
-                AQLA never sells, leases, or shares your personal cognitive profiles or assessment logs with third-party advertisers or data brokers.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/10">
-          <h4 className="text-sm font-semibold text-white mb-4">Core Privacy Principles</h4>
-          <ul className="space-y-3">
-            {[
-              "Full Data Exportability: You can download your complete cognitive history at any time.",
-              "Right to Erasure: Permanent account and metric deletion available directly from settings.",
-              "Minimal Telemetry: We collect only operational performance logs required to maintain platform reliability."
-            ].map((item, idx) => (
-              <li key={idx} className="flex items-start gap-3 text-xs text-white/70">
-                <CheckCircle2 className="w-4 h-4 text-lime-400 shrink-0 mt-0.5" />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    )
-  },
-  {
-    id: "chrome-extension",
-    label: "Chrome Extension",
-    icon: Chrome,
-    badge: "Companion Integration",
-    title: "AQLA Companion for Web Workflows",
-    subtitle: "Seamlessly connect your daily web browsing and focus sessions directly with your AQLA cognitive dashboard.",
-    content: (
-      <div className="space-y-6">
-        <div className="p-8 rounded-2xl bg-gradient-to-br from-white/[0.03] to-white/[0.01] border border-white/10 relative overflow-hidden">
-          <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-lime-400/5 rounded-full blur-3xl pointer-events-none" />
-          <div className="max-w-xl space-y-4">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-lime-400/10 border border-lime-400/20 text-lime-400 text-xs font-mono">
-              <Chrome className="w-3.5 h-3.5" /> Companion App Overview
-            </span>
-            <h3 className="text-xl font-medium text-white">Focus Monitoring & Micro-Interventions</h3>
-            <p className="text-xs text-white/60 leading-relaxed">
-              The AQLA Chrome Extension lives in your browser side-panel to deliver real-time focus prompts, quick cognitive check-ins, and instant protocol synchronization while you work.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[
-            { title: "Side-Panel Assistant", desc: "Access micro-protocols without leaving your active tab." },
-            { title: "Real-time Sync", desc: "Automatically syncs session logs with your central dashboard." },
-            { title: "Distraction Shield", desc: "Subtle visual cues when focus fragmentation is detected." }
-          ].map((item, i) => (
-            <div key={i} className="p-5 rounded-xl bg-white/[0.02] border border-white/5">
-              <h4 className="text-sm font-semibold text-white mb-1">{item.title}</h4>
-              <p className="text-xs text-white/50">{item.desc}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    )
+    title: "Record a session",
+    steps: [
+      "Open Your mind and choose Focus or Learning. Pick 25, 50 or 90 minutes. A label is optional. If recording is unavailable, the session controls stay disabled.",
+      "Select Start session. Pause the timer if you step away. Paused time is excluded. Pause visual only stops the illustration.",
+      "Choose Finish & save, even when the timer reaches zero. If the save status is uncertain, refresh your records before trying again.",
+    ],
+    links: [["Open Your mind", "/mind"]],
   },
   {
     id: "the-platform",
-    label: "The Platform",
-    icon: Layers,
-    badge: "Web Application",
-    title: "The Personal Brain Operating System",
-    subtitle: "An integrated suite of tools engineered for cognitive mapping, protocol adherence, and personal growth.",
-    content: (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/10">
-            <h3 className="text-base font-semibold text-white mb-2">Interactive 3D Brain Map</h3>
-            <p className="text-xs text-white/60 leading-relaxed mb-4">
-              Visualize your neural strengths and vulnerability zones in real-time with our Three.js WebGL topography explorer.
-            </p>
-            <Link to="/map" className="inline-flex items-center gap-1.5 text-xs text-lime-400 hover:underline">
-              Explore Map <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/10">
-            <h3 className="text-base font-semibold text-white mb-2">AI Intelligence Coach</h3>
-            <p className="text-xs text-white/60 leading-relaxed mb-4">
-              Engage with an evidence-backed conversational AI tuned specifically for cognitive protocol advice and daily readiness.
-            </p>
-            <Link to="/coach" className="inline-flex items-center gap-1.5 text-xs text-lime-400 hover:underline">
-              Launch Coach <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-
-        <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/10 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div>
-            <h4 className="text-sm font-semibold text-white">Ready to explore AQLA?</h4>
-            <p className="text-xs text-white/50 mt-0.5">Start your baseline cognitive assessment today.</p>
-          </div>
-          <Link
-            to="/start"
-            className="px-5 py-2.5 rounded-xl bg-lime-400 text-black text-xs font-semibold hover:bg-lime-300 transition-colors flex items-center gap-2 shrink-0"
-          >
-            Get Started <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-      </div>
-    )
-  }
+    title: "Read your Story",
+    steps: [
+      "Choose Today, 7 days or 30 days. Select a timeline entry to see where it appears on the illustration.",
+      "Use Log recovery to record an action you chose, such as a break or a walk. The lights organize your records. They don’t measure brain activity or recovery.",
+    ],
+    links: [["View your Story", "/mind"]],
+  },
+  {
+    id: "check-ins",
+    title: "Track how you feel",
+    steps: [
+      "On Today, open Daily check-in. Rate clarity, energy, sleep quality and stress from 1 to 10. Review your answers before saving.",
+      "Today shows the date of your latest check-in and how many days you checked in over the past week. Open Results to compare your self-ratings over time.",
+    ],
+    links: [["Open Today", isAuthenticated ? "/dashboard" : "/login?returnTo=%2Fdashboard"], ["View Results", "/progress"]],
+  },
+  {
+    id: "practice",
+    title: "Choose a practice mode",
+    steps: [
+      "Open AQLA Labs for six untimed practice steps. Choose Respond or Hold for each digit. Practice stays unsaved.",
+      "Start a timed digit or arrow run while signed in. To keep the summary, choose Save to my Story and wait for confirmation. If the save fails, retry before closing.",
+      "Practice tasks keep separate results and dates. The attention task there uses different timing from the demo.",
+      "The optional questionnaire summarizes your own answers. Its results are separate from timed practice.",
+    ],
+    links: [["Open AQLA Labs", "/toolkit"], ["Saved practice", "/tests"], ["Questionnaire", "/assessment"]],
+  },
+  {
+    id: "pulse",
+    title: "The Pulse",
+    steps: [
+      import.meta.env.VITE_PULSE_ENABLED === "true"
+        ? "When the map is available, it shows country totals and recent game completions from members who choose to share."
+        : "You can explore the map while sharing is offline. No live activity is shown.",
+      "Country sharing is off by default. One switch covers your presence and completed games you save. Your connection gives an approximate country, which a VPN can change.",
+      "Shared game entries show the country and time. Names, scores and your personal timeline stay off the map and feed.",
+    ],
+    links: [isAuthenticated ? ["Explore the map", "/community"] : ["Sign in to see the map", "/login?returnTo=%2Fcommunity"]],
+  },
 ];
 
+const linkStyle = "inline-flex min-h-11 items-center gap-2 rounded-sm text-sm text-primary hover:underline focus-visible:outline-primary focus-visible:outline-offset-4";
+
 export default function Docs() {
-  const [activeTab, setActiveTab] = useState("how-it-works");
-
-  const currentSection = SECTIONS.find((s) => s.id === activeTab) || SECTIONS[0];
-  const Icon = currentSection.icon;
-
+  const { isAuthenticated } = useAuth();
+  const guides = memberGuides(isAuthenticated);
+  const { hash, state } = useLocation();
+  const showMethod = state?.showMethod === true;
+  useEffect(() => {
+    if (!hash && !showMethod) return;
+    const section = document.getElementById(hash ? hash.slice(1) : "demo-guide");
+    if (!section) return;
+    const frame = requestAnimationFrame(() => {
+      section.scrollIntoView({ block: "start" });
+      section.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash, showMethod]);
   return (
-    <div className="min-h-screen bg-[#06080c] text-white selection:bg-lime-400 selection:text-black">
-      {/* Header */}
-      <header className="border-b border-white/10 bg-[#06080c]/80 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-3 group">
-            <AqlaLogo className="w-8 h-8" />
-          </Link>
-          <div className="flex items-center gap-4">
-            <Link to="/" className="text-xs text-white/60 hover:text-white transition-colors">
-              Home
+    <div className="min-h-screen bg-background text-foreground [overflow-wrap:anywhere]">
+      <nav aria-label="Site" className="mx-auto flex max-w-4xl items-center justify-between px-4 pt-5 sm:px-6">
+        <Link to="/" aria-label="AQLA home" className="flex min-h-11 items-center"><AqlaLogo /></Link>
+        <Link to={isAuthenticated ? "/dashboard" : "/login"} className={linkStyle}>
+          {isAuthenticated ? "Dashboard" : "Sign in"} <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      </nav>
+      <main>
+        <WorkspacePage eyebrow="AQLA guides" title="Getting started"
+          description={isAuthenticated ? "Try the arrows or digits, record a session or review your Story." : "Try the arrows or digits without an account, or sign in to record a session and review your Story."}>
+          <section id="experiment" tabIndex={-1} className="mb-8 scroll-mt-4 border-b border-border pb-6" aria-labelledby="experiment-title">
+            <p className="text-sm font-medium text-primary">Arrow experiment · {isAuthenticated ? "No automatic save" : "Unsaved"}</p>
+            <h2 id="experiment-title" className="mt-2 text-3xl font-light">When the arrows disagree, what changes for you?</h2>
+            <div className="mt-5 grid items-center gap-5 md:grid-cols-[3fr_2fr]">
+              <p className="max-w-md leading-relaxed text-muted-foreground">
+                Use the left and right arrow keys or on-screen buttons to follow the middle arrow. In both examples, the answer is right. Will the other arrows change your speed, your accuracy or neither?
+              </p>
+              <figure className="grid justify-items-center gap-2">
+                <div aria-hidden="true" className="whitespace-nowrap text-center text-3xl leading-relaxed text-foreground">
+                  → → → → →<br />← ← → ← ←
+                </div>
+                <figcaption className="text-center text-sm text-muted-foreground">
+                  <span aria-hidden="true">Matching above, conflicting below</span>
+                  <span className="sr-only">Matching row, all five point right. Conflicting row, only the middle arrow points right.</span>
+                </figcaption>
+              </figure>
+            </div>
+            <Link to="/experiment" state={{ from: "/docs#experiment" }} className="mt-5 inline-flex min-h-11 items-center gap-3 rounded-full bg-primary px-5 font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-ring">
+              Try the arrow experiment <ArrowRight size={16} aria-hidden="true" />
             </Link>
-            <Link
-              to="/login"
-              className="px-4 py-1.5 rounded-full border border-white/20 text-xs font-medium text-white hover:bg-white/5 transition-colors"
-            >
-              Sign In
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* Hero */}
-      <section className="max-w-6xl mx-auto px-6 pt-16 pb-10">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-lime-400/10 border border-lime-400/20 text-lime-400 text-xs font-mono mb-4">
-          <Brain className="w-3.5 h-3.5" /> Product Documentation
-        </div>
-        <h1 className="text-3xl md:text-4xl font-display font-medium text-white tracking-tight mb-3">
-          AQLA Documentation Hub
-        </h1>
-        <p className="text-sm text-white/60 max-w-2xl leading-relaxed">
-          Explore how AQLA combines standardized psychometrics, adaptive neuroplasticity protocols, and secure data privacy to build your personal brain operating system.
-        </p>
-      </section>
-
-      {/* Main Content */}
-      <main className="max-w-6xl mx-auto px-6 pb-24 grid grid-cols-1 md:grid-cols-4 gap-8">
-        {/* Navigation Sidebar */}
-        <div className="md:col-span-1 space-y-1">
-          <span className="text-[10px] font-mono tracking-widest text-white/40 uppercase px-3 block mb-2">
-            Overview
-          </span>
-          {SECTIONS.map((sec) => {
-            const SecIcon = sec.icon;
-            const isActive = activeTab === sec.id;
-            return (
-              <button
-                key={sec.id}
-                onClick={() => setActiveTab(sec.id)}
-                className={`w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium transition-all flex items-center gap-2.5 ${
-                  isActive
-                    ? "bg-white/10 text-white border border-white/10 shadow-sm"
-                    : "text-white/60 hover:text-white hover:bg-white/[0.03]"
-                }`}
-              >
-                <SecIcon className={`w-4 h-4 ${isActive ? "text-lime-400" : "text-white/40"}`} />
-                <span>{sec.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Tab Content Panel */}
-        <div className="md:col-span-3">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-              className="space-y-6"
-            >
-              <div className="border-b border-white/10 pb-6">
-                <span className="inline-block px-2.5 py-0.5 rounded-md bg-white/5 border border-white/10 text-[10px] font-mono text-lime-400 mb-3 uppercase tracking-wider">
-                  {currentSection.badge}
-                </span>
-                <h2 className="text-2xl font-medium text-white mb-2 flex items-center gap-3">
-                  {currentSection.title}
-                </h2>
-                <p className="text-xs text-white/60 leading-relaxed">
-                  {currentSection.subtitle}
+            <details className="mt-4">
+              <summary className="cursor-pointer py-3 font-medium hover:text-primary focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-ring">Arrow task method and limits</summary>
+              <dl className="grid gap-x-6 gap-y-1 leading-relaxed text-muted-foreground sm:grid-cols-[9rem_1fr] sm:gap-y-4">
+                <dt className="font-medium text-foreground">Timing</dt>
+                <dd>After untimed practice, 24 shuffled trials take about 36 seconds. Each row allows 1,200 milliseconds for the first response, followed by a 300 millisecond gap. Stick with one input method throughout.</dd>
+                <dt className="mt-3 font-medium text-foreground sm:mt-0">Comparison</dt>
+                <dd>Each group has six left and six right targets. Compare correct, wrong and unanswered counts out of 12 alongside the median time for correct responses. Subtract the matching median from the conflicting median. A positive difference means correct responses were slower on conflicting rows in this run.</dd>
+                <dt className="mt-3 font-medium text-foreground sm:mt-0">Small samples</dt>
+                <dd>With fewer than six correct responses in either group, we show the counts and withhold the difference. This display rule is provisional and has no validated scientific meaning.</dd>
+                <dt className="mt-3 font-medium text-foreground sm:mt-0">Limits</dt>
+                <dd>This short <a className="text-primary underline" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6204061/">arrow flanker task</a> always includes neighboring arrows, so it cannot show how you would respond to a single arrow alone. Practice, earlier trials and <a className="text-primary underline" href="https://peerj.com/articles/9414/">device timing</a> can influence results. One run cannot diagnose an attention problem or establish a lasting trait.</dd>
+                <dt className="mt-3 font-medium text-foreground sm:mt-0">Privacy</dt>
+                <dd>{isAuthenticated
+                  ? "Choose Save to my Story after the run and wait for confirmation. Only the summary goes into your private Story. Individual answers stay on this page."
+                  : "Closing clears this guest run. Signing in later won’t add it to your Story."} Nothing from this experiment goes to The Pulse.</dd>
+              </dl>
+            </details>
+          </section>
+          <section id="demo-guide" tabIndex={-1} className="aqla-panel rounded-2xl p-5 sm:p-7" aria-labelledby="demo-title">
+            <div className="grid items-center gap-5 md:grid-cols-[3fr_2fr] md:gap-x-10">
+              <div>
+                <p className="text-sm font-medium text-primary">{isAuthenticated ? "Digit demo · No automatic save" : "Guest demo · Unsaved"}</p>
+                <h2 id="demo-title" className="mt-2 text-3xl font-light">Can you stop on 3?</h2>
+                <p className="mt-3 max-w-md leading-relaxed text-muted-foreground">
+                  Tap or press Space for each digit. When 3 appears, let it pass. After 36 digits, review every response.
                 </p>
               </div>
+              <ol aria-label="Example responses" className="grid w-full max-w-xs grid-cols-3 items-baseline justify-self-center text-center md:row-span-2">
+                {[8, 3, 5].map(digit => (
+                  <li key={digit} className={digit === 3 ? "text-primary" : "text-muted-foreground"}>
+                    <span className="block text-5xl font-light tabular-nums md:text-7xl">{digit}</span>
+                    <span className="mt-2 block text-sm">{digit === 3 ? "Hold" : "Press"}</span>
+                  </li>
+                ))}
+              </ol>
+              <Link to="/#attention" className="inline-flex min-h-11 items-center gap-3 justify-self-start rounded-full bg-primary px-5 font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-ring">
+                Explore the demo <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+            <details open={showMethod} className="mt-6 border-t border-border">
+              <summary className="cursor-pointer pt-4 pb-2 font-medium hover:text-primary focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-ring">Method, source and limits</summary>
+              <div className="mt-3 leading-relaxed text-muted-foreground">
+                <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[9rem_1fr] sm:gap-y-4">
+                  <dt className="font-medium text-foreground">Timing</dt>
+                  <dd>Each digit from 1 to 9 appears four times in shuffled order. The demo schedules 850 milliseconds per digit and a 200 millisecond gap. Only the first response while the digit is visible counts.</dd>
+                  <dt className="mt-3 font-medium text-foreground sm:mt-0">Reading the counts</dt>
+                  <dd>Pressing on a 3 is a false alarm. With only four 3s, one false alarm changes the rate by 25 percentage points. Skipping any of the other 32 digits counts as a miss.</dd>
+                  <dt className="mt-3 font-medium text-foreground sm:mt-0">Limits</dt>
+                  <dd>Strategy, practice and device delays can affect a run. These counts alone can’t establish an attention problem.</dd>
+                  <dt className="mt-3 font-medium text-foreground sm:mt-0">Source</dt>
+                  <dd>This adaptation of the Sustained Attention to Response Task uses different timing and fewer trials than the published procedure.
+                    <div>
+                      <a href="https://www.scienceofbehaviorchange.org/wp-content/uploads/2017/10/manly_etal_1999.pdf#page=3" target="_blank" rel="noopener noreferrer" className={linkStyle}>
+                        Manly et al. (1999), section 2.2.1 (PDF)
+                      </a>
+                    </div>
+                  </dd>
+                </dl>
+              </div>
+            </details>
+          </section>
 
-              {currentSection.content}
-            </motion.div>
-          </AnimatePresence>
-        </div>
+          <section id="repeat-experiments" className="aqla-panel rounded-2xl p-5 sm:p-7" aria-labelledby="repeat-heading">
+            <h2 id="repeat-heading" className="text-3xl font-light">Does the pattern repeat?</h2>
+            <div className="mt-4 max-w-3xl space-y-4 leading-relaxed text-muted-foreground">
+              <p>Before you repeat the task, decide what you expect to change. Use the same device and controls. Save each completed run you want to compare, including the ones that surprise you.</p>
+              <p><strong className="text-foreground">Arrows.</strong> Compare the two medians alongside errors and missed responses. A smaller gap could mean you got slower on matching rows. Check both times before you draw a conclusion.</p>
+              <p><strong className="text-foreground">Digits.</strong> Fewer presses on 3 can happen if you respond less often overall. Check how many other digits you missed, too.</p>
+              <p>Story groups runs by task, version and controls. Mouse and touch share a category. Points represent attempts in order, even if weeks passed between them. A change could reflect practice or timing differences. These runs alone cannot tell you what caused it.</p>
+              {isAuthenticated && <Link className={linkStyle} to="/mind#experiments">Compare saved runs <ArrowRight size={16} aria-hidden="true" /></Link>}
+            </div>
+          </section>
+
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-x-4">
+            <h2 className="text-2xl font-light">Member guides</h2>
+            <Link to="/start" className={linkStyle}>Get started <ArrowRight size={16} aria-hidden="true" /></Link>
+          </div>
+          {!isAuthenticated && <p className="mt-2 text-sm text-muted-foreground">Opening a member workspace requires sign-in. You can explore the examples here without an account.</p>}
+          <div className="mt-4 divide-y divide-border border-y border-border">
+            {guides.map(({ id, title, steps, links }, index) => (
+              <section key={id} id={id} tabIndex={-1} className="grid gap-4 py-7 sm:grid-cols-[1fr_2fr] sm:gap-8">
+                <h3 className="flex items-baseline gap-3 text-lg">
+                  <span aria-hidden="true" className="text-xs tabular-nums text-primary">0{index + 1}</span>
+                  {title}
+                </h3>
+                <div className="min-w-0">
+                  {steps.map(step => <p key={step} className="mb-3 text-sm leading-relaxed text-muted-foreground">{step}</p>)}
+                  <div className="flex flex-wrap gap-x-5">
+                    {id === "how-it-works" && <Link to="/#your-story" className={linkStyle}>See the session preview <ArrowRight size={15} aria-hidden="true" /></Link>}
+                    {id === "pulse" && <Link to="/#pulse" className={linkStyle}>Back to the globe <ArrowRight size={15} aria-hidden="true" /></Link>}
+                    {links.map(([label, to]) => <Link key={to} to={to} className={linkStyle}>{label}<ArrowRight size={15} aria-hidden="true" /></Link>)}
+                  </div>
+                </div>
+              </section>
+            ))}
+          </div>
+
+          <section id="data-privacy" className="mt-9 space-y-3 text-sm leading-relaxed text-muted-foreground">
+            <h2 className="text-2xl font-light text-foreground">Privacy and previews</h2>
+            <p>Keep session labels general. Leave out prompts, code, URLs and personal details. Story entries stay separate from Pulse. Example timelines and Pulse previews use sample data.</p>
+            <p id="chrome-extension">Web sessions start in Your mind when recording is available. The browser extension and MCP integration don’t record Story sessions here.</p>
+          </section>
+          <footer className="mt-7 flex flex-wrap gap-x-6 border-t border-border pt-4">
+            <Link className={linkStyle} to="/">Home</Link>
+            <Link className={linkStyle} to="/privacy">Privacy policy</Link>
+            <Link className={linkStyle} to="/terms">Terms of use</Link>
+          </footer>
+        </WorkspacePage>
       </main>
-
-      {/* Footer */}
-      <footer className="border-t border-white/10 py-8 bg-[#06080c]">
-        <div className="max-w-6xl mx-auto px-6 text-center text-xs text-white/40 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <AqlaLogo className="w-5 h-5 opacity-60" showWordmark={false} />
-            <span>© {new Date().getFullYear()} AQLA. Private & Proprietary.</span>
-          </div>
-          <div className="flex items-center gap-6 text-white/60">
-            <Link to="/" className="hover:text-white transition-colors">Home</Link>
-            <Link to="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
-            <Link to="/terms" className="hover:text-white transition-colors">Terms of Use</Link>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }
