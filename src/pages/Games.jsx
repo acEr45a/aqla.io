@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
+import WorkspacePage from "@/components/common/WorkspacePage";
 import { apiClient } from "@/api/apiClient";
-import { CATEGORIES, GAMES, gamesIn } from "@/lib/gamesCatalog";
+import { CATEGORIES, GAMES, gamesIn, UPCOMING_GAMES } from "@/lib/gamesCatalog";
 import GameRow from "@/components/games/GameRow";
 import GamePlayer from "@/components/games/GamePlayer";
-import ComingSoonRow from "@/components/games/ComingSoonRow";
 
 export default function Games() {
   const [rows, setRows] = useState([]);
@@ -57,23 +56,14 @@ export default function Games() {
   }
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pt-10 md:pt-14 pb-6">
-      <div className="px-5 md:px-10">
-        <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Training library</p>
-        <h1 className="mt-2 font-display text-3xl md:text-4xl font-light tracking-tight text-foreground">
-          Train the functions you want to change.
-        </h1>
-        <p className="mt-3 text-sm text-muted-foreground max-w-xl leading-relaxed">
-          Every game targets a specific mental function and tracks your training progress independently. Game results
-          never change your cognitive test scores or Brain Map.
-        </p>
-        <Link to="/tests" className="mt-5 inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs text-foreground/80 hover:bg-secondary transition-colors">
-          Cognitive tests →
-        </Link>
-      </div>
+    <WorkspacePage eyebrow="Practice" title="Games"
+      description="Choose a game to practice a specific task. Scores describe how you played that game. They don’t measure changes in everyday ability.">
+      <Link to="/tests" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">
+        Explore practice tasks →
+      </Link>
 
       {untrained.length > 0 && (
-        <GameRow category={{ name: "Start here", blurb: "Functions you haven't measured yet." }}
+        <GameRow category={{ name: "Explore games", blurb: "Pick a game or browse by category below." }}
           games={untrained} stats={stats} ratings={ratingByGame} onPlay={setActive} />
       )}
 
@@ -81,7 +71,8 @@ export default function Games() {
         <GameRow key={c.key} category={c} games={gamesIn(c.key)} stats={stats} ratings={ratingByGame} onPlay={setActive} />
       ))}
 
-      <ComingSoonRow />
-    </motion.div>
+      <GameRow upcoming category={{ name: "In development", blurb: "These games aren’t available to play yet." }}
+        games={UPCOMING_GAMES} />
+    </WorkspacePage>
   );
 }

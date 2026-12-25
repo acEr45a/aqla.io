@@ -3,6 +3,8 @@ import { motion } from "framer-motion";
 import { apiClient } from "@/api/apiClient";
 import { X } from "lucide-react";
 import GameRating from "./GameRating";
+import { websitePulseClient } from "@/components/pulse/PulseActivityReporter";
+import { pulseEnabled, pulsePreview, reportSavedGameCompletion } from "@/lib/pulseClient";
 
 // Plays a training game and stores its session separately from scored cognitive tests.
 export default function GamePlayer({ game, best, onClose, onRecorded }) {
@@ -12,7 +14,7 @@ export default function GamePlayer({ game, best, onClose, onRecorded }) {
 
   const complete = async ({ raw, score }) => {
     setSaving(true);
-    await apiClient.entities.GameSession.create({
+    const savedSession = await apiClient.entities.GameSession.create({
       game_id: game.id,
       raw_results: raw,
       score,
@@ -21,6 +23,9 @@ export default function GamePlayer({ game, best, onClose, onRecorded }) {
     setSaving(false);
     setResult(Math.round(score));
     onRecorded && onRecorded();
+    // The saved game remains successful if optional community reporting fails.
+    void reportSavedGameCompletion({ record: savedSession, client: websitePulseClient(),
+      enabled: pulseEnabled(import.meta.env) && !pulsePreview(import.meta.env, window.location.search) });
   };
 
   return (
