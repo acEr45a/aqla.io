@@ -1,0 +1,121 @@
+.cog-flow {
+  isolation: isolate;
+  position: relative;
+  background: linear-gradient(#0b1013, #0c1619 30%, #0b1013 75%);
+}
+.cog-thread {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  z-index: -1;
+  pointer-events: none;
+  fill: none;
+  stroke: #9fcab6;
+  mask-image: linear-gradient(transparent,black 4%, black 91%, transparent);
+}
+.cog-thread path { vector-effect: non-scaling-stroke; }
+.cog-thread .flow-current { stroke: #dcff8b; stroke-dasharray: .025 .975; }
+.cog-flow .cog-task { border: none; position: relative; padding-block: clamp(114px,13vw,210px); }
+.cog-flow .cog-task-sample { padding-block: 96px; }
+.cog-flow .cog-task-sample::before {
+  background: radial-gradient(ellipse closest-side, #536e4c88, #223c3859 53%, transparent);
+}
+.cog-flow .cog-digits { border: none; position: relative; padding: 0; }
+.cog-flow .cog-digits span { font-size: .7em; color: #bdcdc7; }
+.cog-flow .cog-digits span:nth-child(2) {
+  border: none;
+  font-size: 1.14em;
+  line-height: 1;
+  color: var(--cog-lime);
+  text-shadow: 0 0 36px #c9f24e42;
+}
+.cog-flow .cog-digits small { font-size: 16px; letter-spacing: .02em; margin-top: 14px; }
+.cog-orbits {
+  pointer-events: none;
+  position: absolute;
+  width: 146%;
+  left: -23%;
+  top: 32%;
+  transform: translateY(-50%);
+  fill: none;
+  stroke: var(--cog-sage);
+  mask-image: radial-gradient(ellipse, #000 22%, #0005 62%, transparent 74%);
+}
+.cog-orbits ellipse { vector-effect: non-scaling-stroke; }
+.cog-orbits .flow-rim { stroke: #e1ffad; stroke-width: 1.2; stroke-dasharray: .025 .29; }
+.cog-flow .cog-response-path { margin-top: 52px; }
+.cog-flow .cog-response-path path { stroke: #aac8b9; }
+.cog-flow .cog-task-sample > p { position: relative; }
+.cog-flow .cog-task h2 { text-wrap: balance; }
+.cog-flow .cog-closing {
+  padding-block: clamp(148px,18vw,300px);
+  isolation: isolate;
+}
+.cog-finale {
+  position: absolute;
+  width: 100vw;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  stroke: #98c9b3;
+  fill: none;
+  mask-image: radial-gradient(ellipse 49% 45% at center,transparent 32%,black);
+}
+.cog-finale path { vector-effect: non-scaling-stroke; }
+.cog-finale .flow-current { stroke: #d7fb79; stroke-dasharray: .045 .24; }
+.cog-flow .cog-closing h2 { font-size: clamp(54px,7.4vw,122px); line-height: .98; }
+.cog-flow .cog-closing p { font-size: clamp(17px,1.4vw,21px); max-width: 38ch; }
+.cog-end-actions { display:flex; align-items:center; justify-content:center; gap:12px 28px; flex-wrap:wrap; }
+.cog-end-actions .cog-text-link { margin:0; }
+.cog-footer a { min-height:44px; display:inline-flex; align-items:center; }
+@media (max-width:900px){
+  .cog-flow .cog-task { padding-block: 76px; gap: 48px; }
+  .cog-flow .cog-task-sample { padding: 42px 0 12px; }
+  .cog-flow .cog-digits { font-size: clamp(80px,20vw,130px); }
+  .cog-flow .cog-response-path { margin-top: 32px; }
+  .cog-thread { opacity:.45; }
+  .cog-finale { mask-image: radial-gradient(ellipse 76% 48% at center, transparent 44%, black); }
+  .cog-flow .cog-closing h2 { font-size:clamp(40px,10vw,72px); }
+}
+@media (max-width:520px){
+  .cog-flow .cog-task .cog-task-actions { gap:4px 14px; }
+  .cog-flow .cog-task-sample { padding-top: 12px; }
+  .cog-end-actions { flex-direction:column; }
+  .cog-flow .cog-task .cog-caption { margin-top:14px; }
+  .cog-orbits { width:154%; left:-27%; }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion:no-preference){
+    .cog-flow { view-timeline-name: --flow-track; }
+    .cog-task-sample { view-timeline-name: --flow-sample; }
+    .cog-flow .cog-closing { view-timeline-name: --flow-close; }
+    [data-motion=active] .cog-thread .flow-current {
+      animation: flow-thread linear both;
+      animation-timeline: --flow-track;
+      animation-range: entry 0% exit 100%;
+    }
+    [data-motion=active] .cog-orbits g {
+      transform-origin: center;
+      animation: flow-turn linear both;
+      animation-timeline: --flow-sample;
+    }
+    [data-motion=active] .cog-finale .flow-current {
+      animation: flow-final linear both;
+      animation-timeline: --flow-close;
+      animation-range: entry 0% cover 65%;
+    }
+    [data-motion=active] .cog-finale {
+      animation: flow-open linear both;
+      animation-timeline: --flow-close;
+      animation-range: entry 0% cover 60%;
+    }
+  }
+}
+@keyframes flow-thread { from {stroke-dashoffset: .07} to {stroke-dashoffset: -1.06} }
+@keyframes flow-turn { from { transform:rotate(-36deg); } to { transform:rotate(36deg); } }
+@keyframes flow-final { from {stroke-dashoffset: .44} to {stroke-dashoffset: -.16} }
+@keyframes flow-open { from { scale: 1 .48; } to { scale: 1 1; } }

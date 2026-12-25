@@ -1,0 +1,6 @@
+.cognitive-landing .font-display { font-family: Outfit, sans-serif; }
+.cog-pulse-chapter h2.pulse-teaser__title {
+  font-size: clamp(32px, 3.5vw, 48px);
+  line-height: 1.08;
+  margin-bottom: 20px;
+}

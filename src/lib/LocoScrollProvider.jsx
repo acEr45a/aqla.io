@@ -10,12 +10,13 @@ const LocoScrollContext = createContext({ scrollY: { current: 0 }, ready: false,
  * When unmounted upon navigating to dashboard, clinician, or forms, it cleanly
  * destroys the Locomotive / Lenis instance and restores native browser scrolling.
  */
-export function LocoScrollProvider({ children, options }) {
+export function LocoScrollProvider({ children, options, enabled = true }) {
   const scrollYRef = useRef(0);
   const [ready, setReady] = useState(false);
   const scrollInstanceRef = useRef(null);
 
   useEffect(() => {
+    if (!enabled) return;
     let instance = null;
     let cancelled = false;
 
@@ -48,9 +49,14 @@ export function LocoScrollProvider({ children, options }) {
           return;
         }
 
-        instance.on("scroll", ({ scroll }) => {
-          scrollYRef.current = scroll;
-        });
+        // LocomotiveScroll v5 delegates scroll events to its internal lenisInstance
+        if (instance.lenisInstance) {
+          instance.on = (event, cb) => instance.lenisInstance.on(event, cb);
+          instance.off = (event, cb) => instance.lenisInstance.off(event, cb);
+          instance.lenisInstance.on("scroll", ({ scroll }) => {
+            scrollYRef.current = scroll;
+          });
+        }
 
         scrollInstanceRef.current = instance;
         setReady(true);
@@ -90,7 +96,7 @@ export function LocoScrollProvider({ children, options }) {
         document.body.style.removeProperty("height");
       }
     };
-  }, [options]);
+  }, [options, enabled]);
 
   const value = React.useMemo(
     () => ({ scrollY: scrollYRef, ready, instance: scrollInstanceRef }),

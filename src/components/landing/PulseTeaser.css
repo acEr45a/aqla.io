@@ -1,0 +1,254 @@
+.pulse-teaser__art {
+  position: relative;
+  align-self: stretch;
+  min-height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pulse-teaser__globe {
+  position: absolute;
+  top: 41px;
+  left: 9%;
+  width: 400px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid #89a89a36;
+  border-radius: 50%;
+  background: radial-gradient(circle at 29% 24%, #344b46 0%, #19262b 31%, #101b1f 66%, #0b1013 84%);
+  box-shadow: inset -46px -26px 65px #0b1013bb, -14px -12px 55px #89a89a0d;
+  transform: rotate(-21deg);
+}
+
+.pulse-teaser__globe::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(132deg, transparent 30%, #0b101366 67%, #0b1013 95%);
+  content: "";
+}
+
+.pulse-teaser__globe svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pulse-teaser__land {
+  fill: #89a89a52;
+  stroke: #89a89a59;
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+
+.pulse-teaser__grid {
+  stroke: #e5ebe427;
+  stroke-width: 0.7;
+}
+
+.pulse-teaser__orbit {
+  position: absolute;
+  top: 111px;
+  left: -9%;
+  width: 540px;
+  height: 171px;
+  border: 1px solid #c9f24e24;
+  border-radius: 50%;
+  transform: rotate(-26deg);
+}
+
+.pulse-teaser__orbit--inner {
+  top: 131px;
+  left: -2%;
+  width: 478px;
+  height: 149px;
+  border-color: #e5ebe410;
+}
+
+.pulse-teaser__art-caption {
+  position: absolute;
+  right: 25px;
+  bottom: 20px;
+  z-index: 1;
+  color: #a0b2aa;
+  font-size: 10px;
+  letter-spacing: 0.035em;
+}
+
+@media (max-width: 900px) { .pulse-teaser__art-caption { display: none; } }
+@media (max-width: 600px) {
+  .pulse-teaser__art {
+    min-height: 156px;
+    overflow: hidden;
+    border-top: 1px solid #e5ebe410;
+  }
+
+  .pulse-teaser__globe {
+    top: 16px;
+    left: calc(50% - 150px);
+    width: 300px;
+  }
+
+  .pulse-teaser__orbit {
+    top: 66px;
+    left: calc(50% - 215px);
+    width: 430px;
+    height: 132px;
+  }
+
+  .pulse-teaser__orbit--inner {
+    top: 80px;
+    left: calc(50% - 187px);
+    width: 374px;
+    height: 112px;
+  }
+}
+
+/* Homepage lighting and motion stay separate from the shared member relief. */
+.pulse-teaser {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48% 52%;
+  align-items: center;
+  isolation: isolate;
+  padding-block: clamp(4rem, 8vw, 9rem);
+  color: var(--aqla-stone, #e5ebe4);
+}
+.pulse-teaser__copy { position: relative; z-index: 1; }
+.pulse-teaser__eyebrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 24px;
+  font-size: .75rem;
+  color: var(--aqla-lime, #c9f24e);
+  text-transform: uppercase;
+  letter-spacing: .16em;
+}
+.pulse-teaser__status {
+  border-left: 1px solid #89a89a66;
+  padding-left: 12px;
+  color: #b2c7bf;
+  letter-spacing: .08em;
+}
+.pulse-teaser .pulse-teaser__title {
+  margin: 0;
+  font-size: clamp(2.3rem, 4.9vw, 4.6rem);
+  letter-spacing: -.055em;
+  line-height: 1.04;
+}
+.pulse-teaser__title span { display: block; }
+.pulse-teaser__title span:last-child { color: #b5c9c1; }
+.pulse-teaser__description {
+  max-width: min(37ch, 92%);
+  margin: 24px 0 18px;
+  font-size: clamp(1rem, 1.32vw, 1.2rem);
+  line-height: 1.6;
+  color: #bccfc6;
+}
+.pulse-teaser .pulse-teaser__link {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid #c9f24e70;
+  font-size: .96rem;
+  font-weight: 500;
+}
+.pulse-teaser__link svg { width: 20px; height: 20px; stroke: #c9f24e; stroke-width: 1.4; }
+.pulse-teaser .pulse-teaser__link:hover { color: #c9f24e; }
+.pulse-teaser__link:focus-visible { outline: 2px solid #c9f24e; outline-offset: 5px; }
+
+.pulse-horizon {
+  position: relative;
+  pointer-events: none;
+  aspect-ratio: 1;
+  width: 100%;
+  isolation: isolate;
+}
+.pulse-horizon__defs { position: absolute; }
+.pulse-horizon::before {
+  content: "";
+  position: absolute;
+  inset: -32%;
+  background: radial-gradient(ellipse at 43% 42%, #8dd7b440, #366a6426 35%, transparent 68%);
+}
+.pulse-horizon .pulse-teaser__art {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  border: 0;
+  min-height: 0;
+}
+.pulse-horizon .pulse-teaser__globe {
+  inset: 4%;
+  width: 92%;
+  border-color: #e5fddd40;
+  background: radial-gradient(circle at 23% 14%, #93beae, #436e66 18%, #16343b 44%, #09181e 71%);
+  box-shadow: -6px -5px 30px #88e8c425, -1px -1px 4px #defbcaa8, 0 0 100px #6bc8a719;
+  transform: rotate(-13deg);
+}
+.pulse-horizon .pulse-teaser__land {
+  fill: var(--relief-fill) #729e90;
+  stroke: #d8f4d69e;
+  stroke-width: .55;
+  filter: drop-shadow(1px 2px 2px #08202bc2);
+}
+.pulse-horizon .pulse-teaser__grid { stroke: #b5eee738; stroke-width: .45; }
+.pulse-horizon .pulse-teaser__globe::after {
+  background: radial-gradient(circle at 19% 10%, #edffc74d, transparent 29%, #07171e30 46%, #061118ed 76%, #11262c 96%);
+  box-shadow: inset 2px 3px 5px #eeffdbcf, inset 6px 9px 25px #b2f4b548, inset -2px -3px 8px #6099ac40;
+}
+.pulse-horizon .pulse-teaser__orbit,
+.pulse-horizon__arc {
+  position: absolute;
+  border: 1px solid #a9dca34d;
+  border-radius: 50%;
+  width: 135%;
+  height: 36%;
+  top: 32%;
+  left: -17.5%;
+  transform: rotate(-23deg);
+}
+.pulse-horizon .pulse-teaser__orbit--inner {
+  width: 119%;
+  height: 45%;
+  top: 27.5%;
+  left: -9.5%;
+  border-color: #a0d9d84d;
+  transform: rotate(17deg);
+}
+.pulse-horizon__arc {
+  clip-path: inset(50% 0 0);
+  border-bottom-color: #d6ff9099;
+  border-left-color: #e3ffbaad;
+  filter: drop-shadow(0 1px 5px #c9f24e63);
+}
+@media (max-width: 760px) {
+  .pulse-teaser { grid-template-columns: 1fr; gap: 32px; }
+  .pulse-horizon { grid-row: 1; width: min(94%, 420px); justify-self: center; }
+  .pulse-teaser .pulse-teaser__title { font-size: clamp(2.05rem, 10.4vw, 3.85rem); }
+  .pulse-teaser__description { max-width: 42ch; margin-top: 18px; }
+  .pulse-teaser__eyebrow { margin-bottom: 18px; }
+}
+@keyframes pulse-horizon-turn {
+  from { transform: translateY(3%) rotate(-6deg); }
+  to { transform: translateY(-3%) rotate(5deg); }
+}
+@keyframes pulse-horizon-light {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(8deg); }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-motion="active"] .pulse-horizon {
+      animation: pulse-horizon-turn linear both;
+      animation-timeline: view();
+    }
+    [data-motion="active"] .pulse-horizon .pulse-teaser__globe::after {
+      animation: pulse-horizon-light linear both;
+      animation-timeline: view();
+    }
+  }
+}
