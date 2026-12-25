@@ -1,14 +1,14 @@
-import React, { useEffect, useState } from "react";
+import { readPreferences } from "@/lib/readPreferences";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
-import { motion } from "framer-motion";
+import { useAuth } from "@/lib/AuthContext";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Lock, LogOut, ShieldCheck, Loader2 } from "lucide-react";
-import SettingRow from "@/components/settings/SettingRow";
-import SettingsSection from "@/components/settings/SettingsSection";
+import { ArrowLeft, ChevronRight, LogOut } from "lucide-react";
+import WorkspacePage from "@/components/common/WorkspacePage";
+import PageLoader from "@/components/common/PageLoader";
 
 const DEFAULTS = {
   // notifications
@@ -31,141 +31,184 @@ const DEFAULTS = {
 
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
+const groups = [
+  {
+    title: "Reminders",
+    hint: "Set your preferred schedule. Delivery depends on the notifications available for your account.",
+    fields: [
+      ["daily_reminder", "Daily check-in reminder"],
+      ["reminder_time", "Reminder time"],
+      ["weekly_review_day", "Weekly review day"],
+      ["protocol_alerts", "Protocol alerts"],
+      ["experiment_alerts", "Experiment alerts"],
+      ["email_updates", "Weekly email updates"],
+    ],
+  },
+  {
+    title: "Experience",
+    hint: "Choose how you prefer to see content where these options are supported.",
+    fields: [
+      ["show_uncertainty", "Show uncertainty indicators"],
+      ["supplement_content", "Show supplement content"],
+      ["reduced_motion", "Reduce motion"],
+    ],
+  },
+  {
+    title: "Data and privacy",
+    hint: "These switches record your preferences. For data access and deletion, visit Trust and data.",
+    fields: [
+      ["research_contribution", "Contribute to research"],
+      ["ai_memory", "Allow the coach to use past conversations"],
+      ["usage_analytics", "Allow usage analytics"],
+    ],
+  },
+];
+
+const links = [
+  ["/account-management", "Account management"],
+  ["/trust", "Trust and data"],
+  ["/evidence-library", "Evidence library"],
+  ["/help-center", "Help center"],
+];
+
 export default function Settings() {
+  const { user, isLoadingAuth } = useAuth();
+  if (isLoadingAuth) return <PageLoader inline label="Loading settings…" />;
+  if (!user?.id) return <p role="alert">Sign in to view your settings.</p>;
+  return <MemberSettings key={user.id} user={user} />;
+}
+
+function MemberSettings({ user }) {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [prefs, setPrefs] = useState(DEFAULTS);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session?.user) return;
-      const { data: profile } = await supabase.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
-      const u = { id: session.user.id, email: session.user.email, ...profile };
-      setUser(u);
-      setPrefs({ ...DEFAULTS, ...(u.preferences || {}) });
-    }).catch(() => {});
-  }, []);
-
-  const update = async (patch) => {
-    const next = { ...prefs, ...patch };
-    setPrefs(next);
-    setSaving(true);
+  async function signOut() {
+    setLeaving(true);
+    setSignOutFailed(false);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        await supabase.from("profiles").update({ preferences: next }).eq("id", session.user.id);
-      }
-    } catch {}
-    setSaving(false);
-  };
-
-  const toggle = (key) => (
-    <Switch checked={!!prefs[key]} onCheckedChange={(v) => update({ [key]: v })} />
-  );
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      window.location.href = "/";
+    } catch {
+      setLeaving(false);
+      setSignOutFailed(true);
+    }
+  }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
-      className="max-w-2xl mx-auto px-5 md:px-10 pt-10 md:pt-14">
-      <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6 -ml-3 gap-2 text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back
-      </Button>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Account</p>
-          <h1 className="mt-2 font-display text-3xl md:text-4xl font-light tracking-tight text-foreground">Settings</h1>
-          <p className="text-sm text-muted-foreground mt-2">{user?.email || "—"}</p>
-        </div>
-        {saving && <Loader2 className="w-4 h-4 mt-2 animate-spin text-muted-foreground" />}
+    <WorkspacePage eyebrow="Account" title="Settings" description={user.email}>
+      <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft aria-hidden="true" size={16} /> Back
+      </button>
+      <div className="mt-5 grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_15rem]">
+        <Preferences owner={user.id} disabled={saving || leaving} setSaving={setSaving} />
+        <aside className="min-w-0">
+          <h2 className="font-display text-lg">Account and resources</h2>
+          <nav aria-label="Account and resources" className="mt-3 divide-y divide-border/60">
+            {links.map(([to, label]) => (
+              <Link key={to} to={to} className="flex items-center justify-between gap-2 py-3 text-sm hover:text-primary">
+                {label}<ChevronRight aria-hidden="true" size={16} />
+              </Link>
+            ))}
+          </nav>
+          <Button type="button" variant="outline" className="mt-5 gap-2" disabled={saving || leaving} onClick={signOut}>
+            <LogOut aria-hidden="true" size={16} /> {leaving ? "Signing out…" : "Sign out"}
+          </Button>
+          {signOutFailed && <p role="alert" className="mt-2 text-sm">Couldn’t sign out. Please try again.</p>}
+        </aside>
       </div>
+    </WorkspacePage>
+  );
+}
 
-      <SettingsSection title="Notifications" hint="How and when AQLA reaches out to you.">
-        <SettingRow title="Daily check-in reminder" description="A nudge to log clarity, energy, stress and sleep.">
-          {toggle("daily_reminder")}
-        </SettingRow>
-        <SettingRow title="Reminder time">
-          <Input type="time" value={prefs.reminder_time} className="w-28"
-            onChange={(e) => update({ reminder_time: e.target.value })} />
-        </SettingRow>
-        <SettingRow title="Weekly review day" description="When AQLA summarises your week and reviews protocols.">
-          <Select value={prefs.weekly_review_day} onValueChange={(v) => update({ weekly_review_day: v })}>
-            <SelectTrigger className="w-36 capitalize"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {DAYS.map((d) => <SelectItem key={d} value={d} className="capitalize">{d}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </SettingRow>
-        <SettingRow title="Protocol alerts" description="Notify me when a protocol starts, ends or is due for review.">
-          {toggle("protocol_alerts")}
-        </SettingRow>
-        <SettingRow title="Experiment alerts" description="Notify me when an experiment reaches a decision point.">
-          {toggle("experiment_alerts")}
-        </SettingRow>
-        <SettingRow title="Email updates" description="Weekly progress summaries by email.">
-          {toggle("email_updates")}
-        </SettingRow>
-      </SettingsSection>
+function Preferences({ owner, disabled, setSaving }) {
+  const [attempt, setAttempt] = useState(0);
+  const [stored, setStored] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState(null);
+  const [time, setTime] = useState("");
+  const busy = useRef(false);
 
-      <SettingsSection title="Experience" hint="How insights are presented across the app.">
-        <SettingRow title="Show uncertainty indicators" description="Display confidence levels and evidence limits alongside insights.">
-          {toggle("show_uncertainty")}
-        </SettingRow>
-        <SettingRow title="Supplement content" description="Include ingredient protocols and evidence passports.">
-          {toggle("supplement_content")}
-        </SettingRow>
-        <SettingRow title="Reduce motion" description="Minimise animated visuals across the app.">
-          {toggle("reduced_motion")}
-        </SettingRow>
-      </SettingsSection>
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const values = await readPreferences(owner);
+      if (active) {
+        setStored(values);
+        setTime(values.reminder_time ?? DEFAULTS.reminder_time);
+      }
+    }
+    load().catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [owner, attempt]);
 
-      <SettingsSection title="Data & privacy" hint="You stay in control of how your cognitive data is used.">
-        <SettingRow title="Contribute to research" description="Share fully anonymised, aggregated results to improve AQLA's models.">
-          {toggle("research_contribution")}
-        </SettingRow>
-        <SettingRow title="Clinician sharing" description="Allow a reviewing clinician to see your protocols and safety flags.">
-          {toggle("clinician_sharing")}
-        </SettingRow>
-        <SettingRow title="AQLA Intelligence memory" description="Let the coach reference your history for more personalised answers.">
-          {toggle("ai_memory")}
-        </SettingRow>
-        <SettingRow title="Usage analytics" description="Anonymous product analytics that help improve the experience.">
-          {toggle("usage_analytics")}
-        </SettingRow>
-        <SettingRow title="Safety screening" description="Review your eligibility answers and flags.">
-          <Link to="/safety">
-            <Button variant="outline" size="sm" className="gap-2"><ShieldCheck className="w-4 h-4" /> Open</Button>
-          </Link>
-        </SettingRow>
-        <SettingRow title="Account management" description="Profile, email preferences and privacy level.">
-          <Link to="/account-management">
-            <Button variant="outline" size="sm">Open</Button>
-          </Link>
-        </SettingRow>
-        <SettingRow title="Trust & data" description="How your data is stored, used and governed.">
-          <Link to="/trust">
-            <Button variant="outline" size="sm" className="gap-2"><Lock className="w-4 h-4" /> Open</Button>
-          </Link>
-        </SettingRow>
-      </SettingsSection>
+  if (failed) return (
+    <div>
+      <p role="alert">Couldn’t load your preferences.</p>
+      <Button type="button" variant="outline" className="mt-3" onClick={() => {
+        setFailed(false);
+        setAttempt(n => n + 1);
+      }}>Retry</Button>
+    </div>
+  );
+  if (!stored) return <PageLoader inline label="Loading settings…" />;
 
-      <SettingsSection title="Resources" hint="Reference and support material.">
-        <SettingRow title="Evidence library" description="The research behind every protocol and ingredient.">
-          <Link to="/evidence-library"><Button variant="outline" size="sm">Open</Button></Link>
-        </SettingRow>
-        <SettingRow title="Help center" description="Guides, FAQs and how AQLA works.">
-          <Link to="/help-center"><Button variant="outline" size="sm">Open</Button></Link>
-        </SettingRow>
-      </SettingsSection>
+  const prefs = { ...DEFAULTS, ...stored };
+  async function save(key, value) {
+    if (busy.current || disabled || prefs[key] === value) return;
+    busy.current = true;
+    setSaving(true);
+    setStatus({ key, text: "Saving…" });
+    try {
+      const latest = await readPreferences(owner);
+      const { data, error } = await supabase.from("profiles")
+        .update({ preferences: { ...latest, [key]: value } })
+        .eq("id", owner).select("id,preferences").maybeSingle();
+      if (error || data?.id !== owner || data.preferences?.[key] !== value) throw new Error("Unconfirmed change");
+      setStored(data.preferences);
+      setStatus({ key, text: "Saved" });
+    } catch {
+      if (key === "reminder_time") setTime(prefs.reminder_time);
+      setStatus({ key, error: true, text: "Couldn’t confirm this change. Try again." });
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
 
-      <div className="mt-6 mb-10">
-        <Button variant="ghost" onClick={async () => {
-          await supabase.auth.signOut();
-          window.location.href = "/";
-        }}
-          className="gap-2 text-muted-foreground hover:text-foreground">
-          <LogOut className="w-4 h-4" /> Sign out
-        </Button>
-      </div>
-    </motion.div>
+  return (
+    <div className="min-w-0 space-y-7">
+      {groups.map(({ title, hint, fields }) => (
+        <section className="aqla-panel rounded-2xl px-4 pt-5 sm:px-6" key={title}>
+          <h2 className="font-display text-lg">{title}</h2>
+          <p className="mt-1 mb-4 text-sm leading-relaxed text-muted-foreground">{hint}</p>
+          {fields.map(([key, label]) => (
+            <div key={key} className="border-t border-border/60 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <label htmlFor={key} className="min-w-[7rem] flex-1 text-sm">{label}</label>
+                {key === "reminder_time" ? (
+                  <Input id={key} type="time" value={time} disabled={disabled} className="w-32"
+                    onChange={event => { setTime(event.target.value); setStatus(null); }}
+                    onBlur={() => time ? save(key, time) : setTime(prefs.reminder_time)}
+                    onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+                ) : key === "weekly_review_day" ? (
+                  <select id={key} value={prefs[key]} disabled={disabled} onChange={event => save(key, event.target.value)}
+                    className="h-10 rounded-md border border-border bg-background px-3 text-sm">
+                    {DAYS.map(day => <option key={day} value={day}>{day[0].toUpperCase() + day.slice(1)}</option>)}
+                  </select>
+                ) : (
+                  <Switch id={key} checked={prefs[key] === true} disabled={disabled} onCheckedChange={value => save(key, value)} />
+                )}
+              </div>
+              {status?.key === key && (
+                <p role={status.error ? "alert" : "status"} className="mt-1 text-xs text-muted-foreground">{status.text}</p>
+              )}
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
   );
 }

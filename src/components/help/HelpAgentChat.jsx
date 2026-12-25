@@ -43,6 +43,7 @@ export default function HelpAgentChat() {
   const processedRef = useRef(new Set());
 
   useEffect(() => {
+    let cancelled = false;
     let unsub = () => {};
     (async () => {
       supabase.auth.getSession().then(async ({ data: { session } }) => {
@@ -52,6 +53,7 @@ export default function HelpAgentChat() {
       }).catch(() => {});
       try {
         const existing = await apiClient.agents.listConversations({ agent_name: "help_agent" });
+        if (cancelled) return;
         let conv;
         if (existing && existing.length > 0) {
           conv = existing[0];
@@ -61,6 +63,8 @@ export default function HelpAgentChat() {
             metadata: { name: "Help Center Chat", description: "In-app help assistant" },
           });
         }
+        if (cancelled) return;
+        if (!conv?.id) throw new Error("Conversation unavailable");
         setConversation(conv);
         setMessages(conv.messages || []);
         setLoading(false);
@@ -71,7 +75,7 @@ export default function HelpAgentChat() {
         setLoading(false);
       }
     })();
-    return () => unsub();
+    return () => { cancelled = true; unsub(); };
   }, []);
 
   useEffect(() => {
@@ -110,6 +114,7 @@ export default function HelpAgentChat() {
     }
   };
 
+  if (!loading && !conversation) return <p role="alert">Chat is unavailable. Try again later or use the issue form below.</p>;
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -119,13 +124,11 @@ export default function HelpAgentChat() {
   }
 
   return (
-    <div className="aqla-panel rounded-3xl overflow-hidden flex flex-col h-[60vh] min-h-[420px] sm:h-[520px] max-h-[75vh]">
+    <div className="aqla-panel rounded-2xl overflow-hidden break-words flex flex-col h-[60vh] min-h-[420px] sm:h-[520px] max-h-[75vh]">
       <div className="flex items-center gap-2.5 px-5 py-4 border-b border-border/40 bg-card/40">
         <CircleHelp className="w-4 h-4 text-primary" strokeWidth={1.5} />
         <span className="font-display text-sm text-foreground font-semibold">AQLA Help Assistant</span>
-        <span className="ml-auto flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> RAG Verified • DeepSeek V3.1
-        </span>
+        <span className="ml-auto text-xs text-muted-foreground">AI</span>
       </div>
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-none px-5 py-4 space-y-4">
@@ -190,11 +193,11 @@ export default function HelpAgentChat() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKey}
-          placeholder="Ask about your scores, protocols, features…"
-          className="flex-1 bg-input/50 rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/30"
+          placeholder="Ask about AQLA…"
+          aria-label="Message the assistant" className="min-w-0 flex-1 bg-input/50 rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
         />
         <button
-          onClick={handleSend}
+          aria-label="Send message" onClick={handleSend}
           disabled={!input.trim() || sending}
           className="shrink-0 w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center disabled:opacity-40 hover:opacity-90 transition-opacity"
         >

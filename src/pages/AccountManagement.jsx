@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { readPreferences } from "@/lib/readPreferences";
+import React, { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
+import WorkspacePage from "@/components/common/WorkspacePage";
+import PageLoader from "@/components/common/PageLoader";
 import { supabase } from "@/lib/supabase";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -8,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import SettingRow from "@/components/settings/SettingRow";
 import SettingsSection from "@/components/settings/SettingsSection";
-import { ArrowLeft, Loader2, Settings as SettingsIcon } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 const DEFAULTS = {
   display_name: "",
@@ -31,93 +34,136 @@ const GOALS = [
   { value: "sleep", label: "Better sleep and recovery" },
 ];
 
-const PRIVACY = [
-  { value: "minimal", label: "Minimal — store only what the app needs to function" },
-  { value: "standard", label: "Standard — keep history for personalised insights" },
-  { value: "open", label: "Open — allow anonymised aggregate research use" },
-];
+const PRIVACY = ["minimal", "standard", "open"];
 
 export default function AccountManagement() {
-  const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [prefs, setPrefs] = useState(DEFAULTS);
-  const [saving, setSaving] = useState(false);
+  const { user, isLoadingAuth } = useAuth();
+  if (isLoadingAuth) return <PageLoader inline label="Loading account…" />;
+  if (!user?.id) return <p role="alert">Sign in to view your account.</p>;
+  return (
+    <WorkspacePage eyebrow="Account management" title="Your account" description={user.email}>
+      <Link to="/settings" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
+        <ArrowLeft aria-hidden="true" size={16} /> App settings and notifications
+      </Link>
+      <Preferences key={user.id} user={user} />
+    </WorkspacePage>
+  );
+}
+
+function Preferences({ user }) {
+  const owner = user.id;
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [stored, setStored] = useState(null);
+  const [draft, setDraft] = useState({});
+  const [status, setStatus] = useState(null);
+  const busy = useRef(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session?.user) return;
-      const { data: profile } = await supabase.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
-      const u = { id: session.user.id, email: session.user.email, ...profile };
-      setUser(u);
-      setPrefs({ ...DEFAULTS, display_name: u.full_name || "", ...(u.preferences || {}) });
-    }).catch(() => {});
-  }, []);
+    let active = true;
+    readPreferences(owner).then(values => {
+      if (active) setStored(values);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [owner, attempt]);
 
-  const update = async (patch) => {
-    const next = { ...prefs, ...patch };
-    setPrefs(next);
-    setSaving(true);
+  if (failed) return (
+    <div className="mt-6">
+      <p role="alert">Couldn’t load your account preferences.</p>
+      <Button type="button" variant="outline" className="mt-3" onClick={() => {
+        setFailed(false);
+        setAttempt(n => n + 1);
+      }}>Retry</Button>
+    </div>
+  );
+  if (!stored) return <PageLoader inline label="Loading account…" />;
+
+  const prefs = { ...DEFAULTS, display_name: user.full_name || "", ...stored };
+  const saving = status?.pending;
+  const edits = Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== prefs[key]));
+  const dirty = Object.keys(edits).length > 0;
+
+  async function update(patch, field = Object.keys(patch)[0]) {
+    if (busy.current || !Object.keys(patch).length) return;
+    busy.current = true;
+    setStatus({ field, pending: true, text: "Saving…" });
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        await supabase.from("profiles").update({ preferences: next }).eq("id", session.user.id);
+      // Refresh before merging so other settings changed since page load survive.
+      const latest = await readPreferences(owner);
+      const { data, error } = await supabase.from("profiles")
+        .update({ preferences: { ...latest, ...patch } })
+        .eq("id", owner).select("id,preferences").maybeSingle();
+      if (error || data?.id !== owner ||
+          Object.entries(patch).some(([key, value]) => data.preferences?.[key] !== value)) {
+        throw new Error("Save unconfirmed");
       }
-    } catch {}
-    setSaving(false);
-  };
+      setStored(data.preferences);
+      // Only clear confirmed drafts. A later keystroke belongs to the next save.
+      setDraft(current => Object.fromEntries(Object.entries(current)
+        .filter(([key, value]) => patch[key] !== value)));
+      setStatus({ field, text: "Saved" });
+    } catch {
+      setStatus({ field, error: true, text: "Couldn’t confirm this change. Try again." });
+    } finally {
+      busy.current = false;
+    }
+  }
 
-  const toggle = (key) => <Switch checked={!!prefs[key]} onCheckedChange={(v) => update({ [key]: v })} />;
+  const feedback = field => status?.field === field &&
+    !(field === "profile" && dirty && !status.error && !status.pending) && (
+    <p role={status.error ? "alert" : "status"} className="mt-2 text-sm text-muted-foreground">{status.text}</p>
+  );
+  const toggle = key => (
+    <Switch id={key} checked={prefs[key] === true} disabled={saving} onCheckedChange={value => update({ [key]: value })} />
+  );
+  const textInput = key => (
+    <Input id={key} className="w-52 max-w-full" value={draft[key] ?? prefs[key] ?? ""}
+      onChange={event => {
+        const value = event.target.value;
+        setDraft(current => ({ ...current, [key]: value }));
+        if (!saving && status?.field === "profile") setStatus(null);
+      }} />
+  );
 
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
-      className="max-w-2xl mx-auto px-5 md:px-10 pt-10 md:pt-14 pb-6">
-      <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6 -ml-3 gap-2 text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back
-      </Button>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Account management</p>
-          <h1 className="mt-2 font-display text-3xl md:text-4xl font-light tracking-tight text-foreground">Your account</h1>
-          <p className="text-sm text-muted-foreground mt-2">{user?.email || "—"}</p>
-        </div>
-        {saving && <Loader2 className="w-4 h-4 mt-2 animate-spin text-muted-foreground" />}
-      </div>
-
-      <SettingsSection title="Profile" hint="How AQLA addresses you and frames your protocols.">
-        <SettingRow title="Display name">
-          <Input value={prefs.display_name} className="w-44"
-            onChange={(e) => setPrefs((p) => ({ ...p, display_name: e.target.value }))}
-            onBlur={(e) => update({ display_name: e.target.value })} />
-        </SettingRow>
-        <SettingRow title="Occupation" description="Used only to interpret your cognitive demands.">
-          <Input value={prefs.occupation} className="w-44" placeholder="e.g. Engineer"
-            onChange={(e) => setPrefs((p) => ({ ...p, occupation: e.target.value }))}
-            onBlur={(e) => update({ occupation: e.target.value })} />
-        </SettingRow>
-        <SettingRow title="Primary goal">
-          <Select value={prefs.primary_goal} onValueChange={(v) => update({ primary_goal: v })}>
-            <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+    <div className="max-w-2xl">
+      <SettingsSection title="Profile" hint="Save your name and occupation together. Other preferences save when changed.">
+        <form onSubmit={event => { event.preventDefault(); update(edits, "profile"); }}>
+          <SettingRow controlId="display_name" title="Display name">{textInput("display_name")}</SettingRow>
+          <SettingRow controlId="occupation" title="Occupation">{textInput("occupation")}</SettingRow>
+          <div className="flex flex-wrap items-center gap-3 py-3">
+            <Button type="submit" disabled={saving || !dirty} className="disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100">
+              Save profile
+            </Button>
+            {dirty && !saving && <span className="text-xs text-muted-foreground">Unsaved edits</span>}
+          </div>
+          {feedback("profile")}
+        </form>
+        <SettingRow controlId="primary_goal" title="Primary goal">
+          <Select disabled={saving} value={prefs.primary_goal} onValueChange={(v) => update({ primary_goal: v })}>
+            <SelectTrigger id="primary_goal" className="w-52 max-w-full"><SelectValue /></SelectTrigger>
             <SelectContent>{GOALS.map((g) => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}</SelectContent>
           </Select>
         </SettingRow>
-        <SettingRow title="Email address" description="Your sign-in email can't be changed here.">
-          <span className="text-xs text-muted-foreground">{user?.email || "—"}</span>
-        </SettingRow>
+        {feedback("primary_goal")}
       </SettingsSection>
 
-      <SettingsSection title="Email preferences" hint="Choose exactly which emails AQLA sends you.">
-        <SettingRow title="Progress summaries" description="A recap of your check-ins, tests and trends.">
+      <SettingsSection title="Email preferences" hint="Choose the types of updates you prefer. Delivery depends on availability.">
+        <SettingRow controlId="email_updates" title="Progress summaries" description="A recap of your check-ins, tests and trends.">
           {toggle("email_updates")}
         </SettingRow>
-        <SettingRow title="Protocol emails" description="When a protocol starts, ends or needs attention.">
+        {feedback("email_updates")}
+        <SettingRow controlId="email_protocol" title="Protocol emails" description="When a protocol starts, ends or needs attention.">
           {toggle("email_protocol")}
         </SettingRow>
-        <SettingRow title="Cycle review emails" description="When your 14-day cycle is ready for review.">
+        {feedback("email_protocol")}
+        <SettingRow controlId="email_review" title="Cycle review emails" description="Updates about your plan review.">
           {toggle("email_review")}
         </SettingRow>
-        <SettingRow title="Frequency">
-          <Select value={prefs.email_frequency} onValueChange={(v) => update({ email_frequency: v })}>
-            <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+        {feedback("email_review")}
+        <SettingRow controlId="email_frequency" title="Frequency">
+          <Select disabled={saving} value={prefs.email_frequency} onValueChange={(v) => update({ email_frequency: v })}>
+            <SelectTrigger id="email_frequency" className="w-32 max-w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="daily">Daily</SelectItem>
               <SelectItem value="weekly">Weekly</SelectItem>
@@ -125,33 +171,28 @@ export default function AccountManagement() {
             </SelectContent>
           </Select>
         </SettingRow>
+        {feedback("email_frequency")}
       </SettingsSection>
 
-      <SettingsSection title="Privacy level" hint="Controls how much of your data AQLA retains and reuses.">
-        <SettingRow title="Data retention level">
-          <Select value={prefs.privacy_level} onValueChange={(v) => update({ privacy_level: v })}>
-            <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
-            <SelectContent>{PRIVACY.map((p) => <SelectItem key={p.value} value={p.value}>{p.value}</SelectItem>)}</SelectContent>
+      <SettingsSection title="Privacy preferences" hint="These choices record your preferences. Saving them does not delete records or confirm a change in retention.">
+        <SettingRow controlId="privacy_level" title="Preferred privacy level">
+          <Select disabled={saving} value={prefs.privacy_level} onValueChange={(v) => update({ privacy_level: v })}>
+            <SelectTrigger id="privacy_level" className="w-40 max-w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>{PRIVACY.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
           </Select>
         </SettingRow>
-        <p className="pb-3 text-xs text-muted-foreground leading-relaxed">
-          {PRIVACY.find((p) => p.value === prefs.privacy_level)?.label}
-        </p>
-        <SettingRow title="Contribute to research" description="Share fully anonymised, aggregated results only.">
+        {feedback("privacy_level")}
+        <Link to="/trust" className="inline-block py-3 text-sm text-primary underline">Trust and data</Link>
+        <SettingRow controlId="research_contribution" title="Contribute to research">
           {toggle("research_contribution")}
         </SettingRow>
-        <SettingRow title="AQLA Intelligence memory" description="Let the coach reference your history for personalised answers.">
+        {feedback("research_contribution")}
+        <SettingRow controlId="ai_memory" title="Allow the coach to use past conversations">
           {toggle("ai_memory")}
         </SettingRow>
+        {feedback("ai_memory")}
       </SettingsSection>
 
-      <div className="mt-6 mb-4">
-        <Link to="/settings">
-          <Button variant="outline" size="sm" className="gap-2 rounded-full">
-            <SettingsIcon className="w-4 h-4" /> App settings & notifications
-          </Button>
-        </Link>
-      </div>
-    </motion.div>
+    </div>
   );
 }

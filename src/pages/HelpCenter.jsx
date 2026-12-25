@@ -1,73 +1,71 @@
-import React from "react";
-import { Link } from "react-router-dom";
-import { Radar, CalendarCheck, ShieldCheck, ArrowRight, Bot, AlertOctagon } from "lucide-react";
+import React, { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "@/lib/AuthContext";
+import { Radar, CalendarCheck, ArrowRight, MessageCircle, Flag, ChartNoAxesColumn, ChevronDown } from "lucide-react";
+import WorkspacePage from "@/components/common/WorkspacePage";
 import HelpAgentChat from "@/components/help/HelpAgentChat";
 import IssueReportForm from "@/components/help/IssueReportForm";
 
-const GUIDES = [
+const guides = [
   {
-    id: "brain-map", icon: Radar, title: "Interpreting Brain Map scores", path: "/map", action: "Open Brain Map",
-    paragraphs: [
-      "Each score runs from 0 to 100 and summarizes the signals available for that domain. It is a personal baseline and trend marker—not an IQ score, diagnosis, or comparison with other people.",
-      "Confidence shows how much relevant data supports a score. Questionnaire-only estimates begin with lower confidence; completed cognitive tests and repeated check-ins strengthen it. Focus on direction and consistency over time rather than a single number.",
-      "Open a region to see its contributing data, limiting factors, protective factors, and next action. Rank names make ranges easier to scan but do not change the underlying score.",
-    ],
+    id: "brain-map", icon: Radar, question: "What does the brain map show?",
+    answer: "Select a region in Your mind to filter your timeline. The lights represent recorded activities and your selection. They don’t measure brain activity. The Baseline layer shows available assessment records separately.",
+    path: "/mind", action: "Open Your mind",
   },
   {
-    id: "daily-check-in", icon: CalendarCheck, title: "Using daily check-ins", path: "/today", action: "Go to Today",
-    paragraphs: [
-      "Record clarity, energy, stress, sleep quality, and any side effects from the Today page. A check-in should reflect how you feel now; there is no ideal answer.",
-      "Use the note and demand fields for context such as travel, illness, deadlines, unusually hard training, or disrupted sleep. This helps separate a real protocol response from short-term noise.",
-      "Consistency matters more than frequency. Check in at roughly the same time and review patterns across several days before changing a protocol.",
-    ],
+    id: "daily-check-in", icon: CalendarCheck, question: "How do I record a check-in?",
+    answer: "Open Today and choose Daily check-in. Rate your clarity, energy, sleep quality and stress as you experience them. If the button says Check-in complete, today’s entry is already saved.",
+    path: "/dashboard", action: "Go to Today",
   },
   {
-    id: "safety", icon: ShieldCheck, title: "Understanding safety protocols", path: "/safety", action: "Review Safety Screening",
-    paragraphs: [
-      "Safety screening runs before supplement recommendations. Fixed rules check medications, conditions, sensitivities, pregnancy status, and other contraindications; the AI coach cannot override a safety stop.",
-      "A paused or clinician-review result does not diagnose a problem. It means AQLA will avoid or delay a recommendation until the relevant risk is clarified.",
-      "Report side effects in your daily check-in and stop a new intervention if symptoms are concerning. Seek urgent medical care for severe or rapidly worsening symptoms.",
-    ],
+    id: "task-results", icon: ChartNoAxesColumn, question: "How should I read a task result?",
+    answer: "Each result describes one attempt. Look at the units and the number of opportunities for each response. Practice and device timing can affect a result. Review self-ratings separately.",
+    path: "/progress", action: "View results",
   },
 ];
 
-export default function HelpCenter() {
+function SupportPanel({ icon: Icon, title, hint, children }) {
+  const [visited, setVisited] = useState(false);
   return (
-    <div className="max-w-3xl mx-auto px-6 py-10">
-      <p className="text-xs uppercase tracking-widest text-muted-foreground">Documentation</p>
-      <h1 className="mt-2 text-3xl md:text-4xl font-light text-foreground">Help Center</h1>
-      <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">Practical guidance for reading your results, building a useful daily record, and understanding AQLA's safety boundaries.</p>
+    <details className="group border-t border-border/70" onToggle={e => { if (e.currentTarget.open) setVisited(true); }}>
+      <summary className="flex cursor-pointer list-none items-center gap-3 py-5">
+        <Icon className="size-5 shrink-0 text-primary" strokeWidth={1.6} />
+        <span className="flex-1">{title}<span className="mt-1 block text-sm text-muted-foreground">{hint}</span></span>
+        <ChevronDown className="size-4 shrink-0 group-open:rotate-180" />
+      </summary>
+      {visited && <div className="pb-5">{children}</div>}
+    </details>
+  );
+}
 
-      <section className="mt-8">
-        <div className="flex items-center gap-2.5 mb-4">
-          <Bot className="w-4 h-4 text-primary" strokeWidth={1.5} />
-          <h2 className="font-display text-xl text-foreground">Ask the AQLA Assistant</h2>
-        </div>
-        <HelpAgentChat />
-      </section>
-
-      <section className="mt-10">
-        <div className="flex items-center gap-2.5 mb-4">
-          <AlertOctagon className="w-4 h-4 text-primary" strokeWidth={1.5} />
-          <h2 className="font-display text-xl text-foreground">Report an issue</h2>
-        </div>
-        <p className="mb-4 max-w-xl text-sm leading-relaxed text-muted-foreground">Found a bug, data problem, or safety concern? Send it straight to the admin team — they'll review and follow up.</p>
-        <IssueReportForm />
-      </section>
-
-      <nav className="mt-8 flex flex-wrap gap-2" aria-label="Help topics">
-        {GUIDES.map((guide) => <a key={guide.id} href={`#${guide.id}`} className="rounded-full border border-border px-4 py-2 text-xs text-muted-foreground hover:text-foreground">{guide.title}</a>)}
-      </nav>
-
-      <div className="mt-10 space-y-5">
-        {GUIDES.map(({ id, icon: Icon, title, paragraphs, path, action }) => (
-          <section id={id} key={id} className="aqla-panel scroll-mt-8 rounded-3xl p-6 md:p-8">
-            <div className="flex items-center gap-3"><Icon className="w-5 h-5 text-primary" strokeWidth={1.5} /><h2 className="font-display text-xl text-foreground">{title}</h2></div>
-            <div className="mt-5 space-y-3">{paragraphs.map((text) => <p key={text} className="text-sm leading-relaxed text-muted-foreground">{text}</p>)}</div>
-            <Link to={path} className="mt-6 inline-flex items-center gap-2 text-xs font-medium text-primary">{action}<ArrowRight className="w-3.5 h-3.5" /></Link>
-          </section>
+export default function HelpCenter() {
+  const { hash } = useLocation();
+  const { user } = useAuth();
+  return (
+    <WorkspacePage eyebrow="Support" title="Help Center" description="Find a guide, ask the assistant or send an issue to the AQLA team.">
+      <h2 className="mb-4 text-xl">Using AQLA</h2>
+      <div className="aqla-panel divide-y divide-border/70 rounded-2xl px-4 sm:px-6">
+        {guides.map(({ id, icon: Icon, question, answer, path, action }) => (
+          <details id={id} key={id} open={hash === '#' + id} className="group scroll-mt-6">
+            <summary className="flex cursor-pointer list-none items-center gap-3 py-5">
+              <Icon className="size-5 shrink-0 text-muted-foreground group-open:text-primary" strokeWidth={1.6} />
+              <span className="flex-1">{question}</span>
+              <ChevronDown className="size-4 shrink-0 group-open:rotate-180" />
+            </summary>
+            <div className="max-w-2xl pb-4 text-sm leading-relaxed sm:pl-8">
+              <p className="text-muted-foreground">{answer}</p>
+              <Link to={path} className="mt-2 inline-flex min-h-11 items-center gap-2 text-primary hover:underline">{action}<ArrowRight size={16} /></Link>
+            </div>
+          </details>
         ))}
       </div>
-    </div>
+      <h2 className="mb-4 mt-10 text-xl">Get support</h2>
+      <SupportPanel key={'chat-' + user?.id} title="Ask the assistant" hint="Open an AI conversation about AQLA features." icon={MessageCircle}>
+        <HelpAgentChat />
+      </SupportPanel>
+      <SupportPanel key={'issue-' + user?.id} title="Report an issue" hint="Tell the team what happened. Leave out passwords and private details." icon={Flag}>
+        <IssueReportForm owner={user?.id} />
+      </SupportPanel>
+    </WorkspacePage>
   );
 }
