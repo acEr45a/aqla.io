@@ -49,7 +49,7 @@ const PrivacyPolicy = lazy(() => import('@/pages/PrivacyPolicy'));
 const TermsOfUse = lazy(() => import('@/pages/TermsOfUse'));
 const Docs = lazy(() => import('@/pages/Docs'));
 const AdminDashboard = lazy(() => import('@/pages/AdminDashboard'));
-const CommunityInsights = lazy(() => import('@/pages/CommunityInsights'));
+const ThePulse = lazy(() => import('@/pages/ThePulse'));
 const AdminSecurityGate = lazy(() => import('@/components/admin/AdminSecurityGate'));
 const InboxPage = lazy(() => import('@/pages/InboxPage'));
 
@@ -159,7 +159,8 @@ const AuthenticatedApp = () => {
             <Route path="/experiments" element={<Navigate to="/toolkit" replace />} />
             <Route path="/progress" element={<Progress />} />
             <Route path="/history" element={<History />} />
-            <Route path="/community-insights" element={<CommunityInsights />} />
+            <Route path="/community" element={<ThePulse />} />
+            <Route path="/community-insights" element={<Navigate to="/community" replace />} />
             <Route path="/coach" element={<Coach />} />
             <Route path="/tests" element={<CognitiveTests />} />
             <Route path="/games" element={<Games />} />

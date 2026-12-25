@@ -10,17 +10,20 @@ import PlanReviewGate from "@/components/review/PlanReviewGate";
 import UserAccountBox from "@/components/UserAccountBox";
 import MobileNav from "@/components/nav/MobileNav";
 import AqlaLogo from "@/components/AqlaLogo";
-import { Sun, Radar, ClipboardList, FlaskConical, TrendingUp, MessageCircle, Gamepad2, Settings, ShieldCheck, Stethoscope, History, Mail } from "lucide-react";
+import { Sun, Radar, ClipboardList, FlaskConical, TrendingUp, MessageCircle, Gamepad2, Settings, ShieldCheck, Stethoscope, History, Mail, Globe2 } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { apiClient } from "@/api/apiClient";
 import { getPublicSettings } from "@/lib/captcha";
 import { getVisitMeta } from "@/lib/visitMeta";
 import { localDateKey } from "@/lib/dateKey";
 
+import PulseActivityReporter from "@/components/pulse/PulseActivityReporter";
+
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: Sun },
   { to: "/history", label: "History", icon: History },
   { to: "/map", label: "Brain Map", icon: Radar },
+  { to: "/community", label: "The Pulse", icon: Globe2 },
   { to: "/games", label: "Train", icon: Gamepad2 },
   { to: "/protocol", label: "Protocol", icon: ClipboardList },
   { to: "/toolkit", label: "AQLA Labs", icon: FlaskConical },
@@ -68,6 +71,7 @@ export default function AppLayout() {
   const secondaryNav = nav.filter((item) => !PRIMARY_ROUTES.includes(item.to)).map(mobileItem);
   return (
     <div className="min-h-screen bg-background aqla-glow">
+      <PulseActivityReporter />
       <GuestTestSync />
       {!onAdmin && !onCoach && <AqlaAssistant />}
       {/* Member-only overlays: gated on non-staff role so staff modals never
