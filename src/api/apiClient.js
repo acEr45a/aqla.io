@@ -723,34 +723,45 @@ export const functions = {
 
     if (functionName === 'sendManualEmail' || functionName === 'sendEmail') {
       const { subject, message, text, html, sendToAll, recipientIds, to } = payload;
-      let sentCount = 0;
+      const unconfirmed = { data: { success: false, error: 'Could not confirm the send. Check provider activity before retrying.' } };
+      let sentCount;
+      let partial;
       try {
-        const res = await supabase.functions.invoke('send-email', {
+        const { data, error } = await supabase.functions.invoke('send-email', {
           body: { subject, message, text, html, sendToAll, recipientIds, to },
         });
-        if (!res.error) sentCount = res.data?.sent_count || 1;
+        if (error || data?.error || data?.success !== true || !Number.isSafeInteger(data.sent_count) ||
+            data.sent_count < 1 || (data.errors != null && !Array.isArray(data.errors))) return unconfirmed;
+        sentCount = data.sent_count;
+        partial = Boolean(data.errors?.length);
       } catch {
-        sentCount = 1;
+        return unconfirmed;
       }
 
-      // Log in email_digests if applicable
+      // Provider acceptance is not a delivery receipt. Never retry a send to repair the log.
+      let logged = false;
       try {
         const { data: me } = await supabase.auth.getUser();
-        await supabase.from('email_digests').insert([
-          {
-            created_by_id: me?.user?.id || null,
+        if (me?.user?.id) {
+          const now = new Date().toISOString();
+          const { error } = await supabase.from('email_digests').insert([{
+            created_by_id: me.user.id,
             kind: 'manual',
-            period_key: new Date().toISOString().split('T')[0],
-            sent_date: new Date().toISOString(),
+            period_key: now.split('T')[0],
+            sent_date: now,
             subject: subject || 'Manual Email',
-            status: sentCount > 0 ? 'delivered' : 'failed',
-          },
-        ]);
+            status: partial ? 'partial' : 'accepted',
+          }]);
+          logged = !error;
+        }
       } catch {
-        // Non-critical logging
+        // Keep the provider result even when the audit write fails.
       }
-
-      return { data: { sent_count: sentCount, success: true } };
+      const result = { sent_count: sentCount, success: !partial, logged };
+      if (partial) {
+        return { data: { ...result, error: 'Some addresses failed. Check provider activity before retrying.' } };
+      }
+      return { data: result };
     }
 
     if (functionName === 'notifyClinician') {
@@ -781,12 +792,16 @@ export const functions = {
           body: { user_id: me.id, email: me.email },
         });
 
-        if (res.error) throw res.error;
-        return res.data || { sent: true };
-      } catch (err) {
-        console.error('[sendAdminOtp] Error:', err);
-        return { data: { sent: false, error: err.message || 'Could not send verification code.' }, sent: false, error: err.message || 'Could not send verification code.' };
+        if (!res.error && res.data?.sent === true && !res.data.error && res.data.email_dispatched !== false) {
+          return { sent: true };
+        }
+        if (res.error?.context?.status === 429) {
+          return { sent: false, error: 'Please wait before requesting another code.' };
+        }
+      } catch {
+        // Avoid exposing provider details or treating a network error as a send.
       }
+      return { sent: false, error: 'Could not confirm the code was sent. Check your inbox before trying again.' };
     }
 
     if (functionName === 'verifyAdminAccess') {
@@ -933,26 +948,21 @@ export const functions = {
           ],
         };
 
+        const mailUnavailable = Boolean(digestsRes.error) || !Array.isArray(digestsRes.data);
         const emailsData = {
           stats: {
+            unavailable: mailUnavailable,
             total: digests.length,
-            delivered: digests.filter((d) => d.status === 'delivered').length,
-            failed: digests.filter((d) => d.status === 'failed').length,
-            last7: digests.length,
-            weekly: digests.filter((d) => d.kind === 'weekly').length,
-            endOfPlan: digests.filter((d) => d.kind === 'end_of_plan').length,
-            manual: digests.filter((d) => d.kind === 'manual').length,
-            recipients: allUsers.length,
-            lastSent: digests[0]?.sent_date || null,
+            accepted: digests.filter(d => ['accepted', 'delivered'].includes(d.status)).length,
+            partial: digests.filter(d => d.status === 'partial').length,
+            failed: digests.filter(d => d.status === 'failed').length,
           },
-          log: digests.map((d) => ({
+          log: digests.map(d => ({
             id: d.id,
-            kind: d.kind || 'manual',
-            status: d.status || 'delivered',
-            subject: d.subject || 'AQLA Update',
-            recipientName: 'Member',
-            recipient: 'user@aqla.io',
-            sent_date: d.sent_date || new Date().toISOString(),
+            kind: d.kind || 'unknown',
+            status: d.status === 'delivered' ? 'accepted' : d.status || 'unknown',
+            subject: d.subject || 'No subject recorded',
+            sent_date: d.sent_date || null,
           })),
         };
 
@@ -974,7 +984,7 @@ export const functions = {
             assessments: 0,
             checkIns: checkIns.length,
             activeProtocols: protocols.length,
-            summaryEmails: digests.length,
+            summaryEmails: mailUnavailable ? 'N/A' : digests.length,
             totalUsers: allUsers.length,
             activeToday: checkIns.filter((c) => (c.date || '').startsWith(new Date().toISOString().split('T')[0])).length,
           },

@@ -6,7 +6,7 @@ export default function AdminMetricStrip({ overview }) {
     ["Assessments", overview.assessments],
     ["Daily check-ins", overview.checkIns],
     ["Active protocols", overview.activeProtocols],
-    ["Summary emails", overview.summaryEmails],
+    ["Recent email records", overview.summaryEmails],
   ];
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">

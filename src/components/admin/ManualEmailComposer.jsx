@@ -7,17 +7,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Send, ArrowDownWideNarrow, ArrowUpWideNarrow, Search, ClipboardPaste } from "lucide-react";
 
 const REGISTRATION_TEMPLATE = {
-  subject: "Welcome to AQLA — your brain OS is ready",
+  subject: "Welcome to AQLA",
   message: [
-    "Your personal brain operating system is ready.",
-    "Your account is verified. From here, AQLA measures how your attention, memory, energy and recovery actually behave — then builds a 14-day protocol around your own patterns rather than generic advice. The more you check in, the sharper it gets.",
-    "Your first steps:",
-    "1. Complete your assessment — about 8 minutes. This builds your first Brain Map across every cognitive domain.",
-    "2. Run the safety screening — a short, deterministic check that keeps every recommendation appropriate for you.",
-    "3. Start your first protocol — specific daily actions, chosen for your weakest link and reviewed after 14 days.",
-    "4. Check in daily — under 60 seconds. This is what keeps your map, insights and protocol accurate.",
-    "Meet AQLA Intelligence, your built-in brain analyst. Ask why your focus dropped, what to adjust first, or what the evidence says — it answers from your own data, and tells you when the data is too thin to be sure.",
-    "Need a hand? The Help Center covers everything, and the Evidence Library shows the research behind every protocol.",
+    "Open Your Mind to record a focus session, log a break or look back at your timeline.",
+    "In Labs, you can repeat an attention task and compare saved attempts. Timing can vary with practice, distractions and the device you use.",
+    "Assessments are optional. The brain map illustrates your records and does not measure brain activity.",
   ].join("\n\n"),
 };
 
@@ -30,30 +24,46 @@ export default function ManualEmailComposer({ users = [], onSent }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState(null);
   const [sending, setSending] = useState(false);
-  const [useTemplate, setUseTemplate] = useState(false);
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
     return users
       .filter((u) => !term || u.name.toLowerCase().includes(term) || u.email.toLowerCase().includes(term))
       .sort((a, b) => order === "newest"
-        ? new Date(b.joined) - new Date(a.joined)
-        : new Date(a.joined) - new Date(b.joined));
+        ? new Date(b.created_at) - new Date(a.created_at)
+        : new Date(a.created_at) - new Date(b.created_at));
   }, [users, search, order]);
 
   const toggle = (id) => setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
 
   const send = async () => {
+    if (!canSend) return;
     setSending(true);
     setStatus(null);
-    const response = await apiClient.functions.invoke("sendManualEmail", {
-      subject, message, sendToAll, recipientIds: selected,
-      template: useTemplate ? "registration" : undefined,
-    });
-    setSending(false);
-    if (response.data?.error) return setStatus({ error: response.data.error });
-    setStatus({ ok: `Sent to ${response.data.sent_count} member${response.data.sent_count === 1 ? "" : "s"}.` });
-    setSubject(""); setMessage(""); setSelected([]); setSendToAll(false); setUseTemplate(false);
+    let result;
+    try {
+      const response = await apiClient.functions.invoke("sendManualEmail", {
+        subject, message, sendToAll, recipientIds: sendToAll ? [] : selected,
+      });
+      result = response?.data;
+    } catch {
+      setStatus({ error: "Could not confirm the send. Check provider activity before retrying." });
+      return;
+    } finally {
+      setSending(false);
+    }
+    const count = result?.sent_count;
+    const accepted = Number.isSafeInteger(count) && count > 0;
+    const summary = accepted ? "Accepted by the provider for " + count + (count === 1 ? " address." : " addresses.") : "";
+    const warning = result?.logged === false ? " The email log could not be updated." : "";
+    if (!accepted || result?.success !== true || result.error) {
+      const reason = result?.error || "Could not confirm the send. Check provider activity before retrying.";
+      setStatus({ error: [summary, reason].filter(Boolean).join(" ") + warning });
+      if (result?.logged) onSent?.();
+      return;
+    }
+    setStatus({ ok: summary + warning });
+    setSubject(""); setMessage(""); setSelected([]); setSendToAll(false);
     onSent?.();
   };
 
@@ -66,26 +76,20 @@ export default function ManualEmailComposer({ users = [], onSent }) {
           <p className="font-display text-foreground">Send an email</p>
           <p className="mt-0.5 text-xs text-muted-foreground">Compose a message and send it to selected members or everyone.</p>
         </div>
-        <Button type="button" variant="outline" size="sm"
-          onClick={() => { setSubject(REGISTRATION_TEMPLATE.subject); setMessage(REGISTRATION_TEMPLATE.message); setUseTemplate(true); }}>
+        <Button disabled={sending} type="button" variant="outline" size="sm"
+          onClick={() => { setSubject(REGISTRATION_TEMPLATE.subject); setMessage(REGISTRATION_TEMPLATE.message); }}>
           <ClipboardPaste className="mr-1.5 h-3.5 w-3.5" />Paste registration email
         </Button>
       </div>
 
       <div className="mt-5 space-y-3">
-        <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" />
-        <Textarea value={message} onChange={(e) => { setMessage(e.target.value); setUseTemplate(false); }} rows={6}
+        <Input disabled={sending} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" />
+        <Textarea disabled={sending} value={message} onChange={(e) => { setMessage(e.target.value); }} rows={6}
           placeholder="Write your message… blank lines become paragraphs." />
-        {useTemplate && (
-          <p className="text-xs text-primary">
-            Sends the full branded welcome email — logo, styled steps and the “Open your dashboard” button, personalised per member.
-            Editing the text above switches back to a plain message.
-          </p>
-        )}
       </div>
 
       <label className="mt-4 flex items-center gap-2 text-sm text-foreground">
-        <Checkbox checked={sendToAll} onCheckedChange={(v) => setSendToAll(Boolean(v))} />
+        <Checkbox disabled={sending} checked={sendToAll} onCheckedChange={(v) => setSendToAll(Boolean(v))} />
         Send to all members ({users.length})
       </label>
 
@@ -108,10 +112,10 @@ export default function ManualEmailComposer({ users = [], onSent }) {
               <p className="px-4 py-6 text-center text-sm text-muted-foreground">No members match that search.</p>
             ) : visible.map((u) => (
               <label key={u.id} className="flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-secondary/40">
-                <Checkbox checked={selected.includes(u.id)} onCheckedChange={() => toggle(u.id)} />
+                <Checkbox disabled={sending} checked={selected.includes(u.id)} onCheckedChange={() => toggle(u.id)} />
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{u.name}</span>
                 <span className="hidden min-w-0 truncate text-xs text-muted-foreground sm:block">{u.email}</span>
-                <span className="text-[11px] text-muted-foreground tabular-nums">{new Date(u.joined).toLocaleDateString()}</span>
+                <span className="text-[11px] text-muted-foreground tabular-nums">{u.created_at && new Date(u.created_at).toLocaleDateString()}</span>
               </label>
             ))}
           </div>
@@ -123,8 +127,8 @@ export default function ManualEmailComposer({ users = [], onSent }) {
         <Button onClick={send} disabled={!canSend}>
           <Send className="mr-2 h-4 w-4" />{sending ? "Sending…" : "Send email"}
         </Button>
-        {status?.ok && <p className="text-xs text-primary">{status.ok}</p>}
-        {status?.error && <p className="text-xs text-destructive">{status.error}</p>}
+        {status?.ok && <p role="status" className="text-xs text-primary">{status.ok}</p>}
+        {status?.error && <p role="alert" className="text-xs text-destructive">{status.error}</p>}
       </div>
     </div>
   );
