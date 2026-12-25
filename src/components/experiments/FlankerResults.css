@@ -1,0 +1,76 @@
+.fr-run {
+  --lime: var(--aqla-lime);
+  --sage: var(--aqla-sage);
+  --rule: var(--aqla-border);
+  min-height: 100dvh;
+  background: var(--aqla-graphite);
+  color: var(--aqla-stone);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+.fr-content { width: min(100% - 2rem, 62rem); margin: auto; padding: 1rem 0 4rem }
+.fr-run [data-kind="matching"] { --tone: var(--lime) }
+.fr-run [data-kind="conflicting"] { --tone: var(--sage) }
+.fr-run p, .fr-stats dd { color: var(--aqla-muted); font-size: .93rem }
+.fr-run h1 { font-size: clamp(2.4rem,5vw,4rem); line-height: 1.12; font-weight: 400; letter-spacing: -.05em; margin: 1rem 0 .4rem; outline: none }
+.fr-run h2 { font-size: 1.3rem; letter-spacing: -.025em; font-weight: 500 }
+.fr-run .fr-lead { font-size: clamp(1.1rem,2vw,1.4rem); color: var(--aqla-stone) }
+.fr-line { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: space-between; align-items: center }
+.fr-run button { padding: .45rem .9rem; min-height: 44px; border: 1px solid var(--rule); border-radius: 3rem; font-size: .9rem }
+.fr-run button:disabled { opacity: .5 }
+.fr-run button:enabled:hover, .fr-run summary:hover { color: var(--lime); border-color: var(--lime) }
+.fr-run :is(button, summary, .fr-table):focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; z-index: 3 }
+.fr-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1.5rem 0 }
+.fr-stats div { border-top: 2px solid var(--tone); padding-top: .65rem }
+.fr-stats dt { color: var(--tone); font-weight: 500 }
+.fr-stats strong { font-size: clamp(1.5rem,3vw,2.3rem); font-weight: 400; letter-spacing: -.04em; color: var(--aqla-stone); margin-right: .5rem }
+.fr-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 2rem; align-items: start; border-top: 1px solid var(--rule); padding-top: 1.4rem }
+.fr-grid > * { min-width: 0 }
+.fr-switch button { border-color: transparent; padding-inline: .7rem }
+.fr-switch [aria-pressed="true"] { background: var(--aqla-border) }
+.fr-strip { display: flex; gap: 3px; margin: 1rem 0 .7rem; align-items: center; height: .75rem }
+.fr-strip span { flex: 1; height: 4px; background: var(--tone) }
+.fr-strip .chosen { height: 100% }
+.fr-chart { position: relative; margin-left: 3.4rem; height: 19rem }
+.fr-axis, .fr-chart button { position: absolute; margin-top: 2.1rem; height: calc(50% - 5rem) }
+.fr-axis { width: 100%; border-block: 1px solid var(--rule); background: linear-gradient(transparent 49%, var(--aqla-border) 50%, transparent 51%) }
+.fr-axis:nth-child(2) { top: 50% }
+.fr-axis strong { position: absolute; top: -1.8rem; left: -3.4rem; font-size: .85rem; font-weight: 500 }
+.fr-axis span { position: absolute; right: calc(100% + .5rem); top: 0; transform: translateY(-50%); font-size: .73rem; color: var(--aqla-muted); white-space: nowrap }
+.fr-axis span:last-child { top: 100% }
+.fr-chart button { width: calc(100% / 12); border: none; border-radius: 0; color: var(--tone); padding: 0; transition: left .55s ease, top .55s ease }
+.fr-chart button::before { content: ""; position: absolute; inset: -.5rem 1px -2.8rem; border-radius: .35rem }
+.fr-chart button:is(:hover, [aria-pressed="true"])::before { background: #ffffff13 }
+.fr-chart button[aria-pressed="true"]::before { outline: 1px solid var(--tone) }
+.fr-chart :is(i, b, small) { position: absolute; left: 50%; transform: translate(-50%,50%) }
+.fr-chart i { background: var(--tone); width: .7rem; height: .7rem; border-radius: 50% }
+.fr-chart [data-kind="conflicting"] i { border-radius: 2px }
+.fr-chart b { bottom: -1rem; font-size: 1.2rem }
+.fr-chart small { bottom: -2.1rem; color: var(--aqla-stone) }
+.fr-grid aside { padding: 1.25rem; border-radius: 1rem; background: var(--aqla-slate) }
+.fr-arrows { font-size: clamp(1.5rem, 3.5vw, 2.2rem); color: var(--lime); margin: 1rem 0; text-align: center; white-space: nowrap }
+.fr-grid aside .fr-line { margin-block: 1rem }
+.fr-run .fr-check { color: var(--lime); border: none; padding: 0; text-align: left }
+.fr-run details { margin: 1.5rem 0 .8rem; border-block: 1px solid var(--rule) }
+.fr-run summary { cursor: pointer; padding-block: 1rem }
+.fr-table { overflow-x: auto }
+.fr-table table { width: 100%; text-align: left; white-space: nowrap; font-size: .9rem }
+.fr-table :is(th,td) { padding: .5rem; border-top: 1px solid var(--rule) }
+.fr-run [data-story-preview] { border-left: 2px solid var(--sage); padding-left: 1.25rem; margin-top: 2.5rem }
+.fr-run [data-story-preview] h2 { margin-block: .5rem }
+.fr-run [data-story-preview] p:last-of-type { margin-block: 1rem }
+.fr-run [data-story-preview] button { color: var(--aqla-graphite); background: var(--lime); padding-inline: 1.5rem }
+.fr-run [data-story-preview] button:hover { color: var(--aqla-graphite); background: var(--aqla-stone) }
+@media (max-width: 800px) {
+  .fr-grid { grid-template-columns: 1fr; gap: 1rem }
+  .fr-stats strong { display: block }
+}
+@media (max-width: 480px) {
+  .fr-stats { gap: .7rem }
+  .fr-stats dd { font-size: .85rem }
+  .fr-grid aside { padding: .85rem }
+  .fr-chart { margin-left: 3.2rem }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fr-chart button { transition: none }
+}
