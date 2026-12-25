@@ -3,7 +3,6 @@ import PageLoader from "@/components/common/PageLoader";
 import React, { useEffect, useState } from "react";
 import { Outlet, NavLink, useLocation } from "react-router-dom";
 
-import GuestTestSync from "@/components/GuestTestSync";
 import ReassessmentPrompt from "@/components/ReassessmentPrompt";
 import DailyCheckInPrompt from "@/components/today/DailyCheckInPrompt";
 import RecommendationModal from "@/components/today/RecommendationModal";
@@ -60,7 +59,6 @@ export default function AppLayout() {
   // Reset member UI on account changes without replaying guest sync or visit logging.
   return (
     <>
-      <GuestTestSync />
       <MemberShell key={user?.id} pathname={pathname} />
     </>
   );

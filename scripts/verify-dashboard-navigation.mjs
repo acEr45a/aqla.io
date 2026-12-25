@@ -6,6 +6,8 @@ try {
 for (const [width,role] of [[320,"user"],[1366,"user"],[390,"admin"],[1366,"super_admin"]]) {
  const {page:p,errors}=await openSyntheticMember(b,width,{role});
  if(width===1366) await p.emulateMedia({reducedMotion:"no-preference"});
+ const legacy = width === 320 ? "{" : JSON.stringify([{ task: "fixture" }]);
+ await p.addInitScript(value => localStorage.setItem("aqla_guest_tests", value), legacy);
  await p.goto(origin+"/dashboard");
  const nav=p.getByRole("navigation",{name:"Main",exact:true});
  await nav.waitFor();
@@ -25,6 +27,7 @@ for (const [width,role] of [[320,"user"],[1366,"user"],[390,"admin"],[1366,"supe
  } finally {release()}
  await p.locator("#member-content .aqla-wait").waitFor({state:"detached"});
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.equal(await p.evaluate(() => localStorage.getItem("aqla_guest_tests")), legacy);
  assert.deepEqual(errors,[]);
  console.log(width,role,"History, loader, motion and links passed");
  await p.close();
