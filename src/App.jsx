@@ -17,7 +17,8 @@ const MockupOneTunnel = lazy(() => import('@/pages/mockups/MockupOneTunnel'));
 const MockupTwoMatrix = lazy(() => import('@/pages/mockups/MockupTwoMatrix'));
 const MockupThreeLuxury = lazy(() => import('@/pages/mockups/MockupThreeLuxury'));
 const MockupFourUnseen = lazy(() => import('@/pages/mockups/MockupFourUnseen'));
-import PageTransitionCurtain from '@/components/common/PageTransitionCurtain';
+import PageLoader from '@/components/common/PageLoader';
+import RouteAccent from '@/components/common/PageTransitionCurtain';
 const Start = lazy(() => import('@/pages/Start'));
 const Login = lazy(() => import('@/pages/Login'));
 const Register = lazy(() => import('@/pages/Register'));
@@ -53,15 +54,6 @@ const ThePulse = lazy(() => import('@/pages/ThePulse'));
 const AdminSecurityGate = lazy(() => import('@/components/admin/AdminSecurityGate'));
 const InboxPage = lazy(() => import('@/pages/InboxPage'));
 
-const PageLoader = () => (
-  <div className="fixed inset-0 flex items-center justify-center bg-[#06080c] z-50">
-    <div className="flex flex-col items-center gap-3">
-      <div className="w-8 h-8 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin"></div>
-      <span className="text-[10px] font-mono tracking-[0.25em] text-white/40 uppercase">AQLA // LOADING</span>
-    </div>
-  </div>
-);
-
 // These routes must render immediately — never block them with global full-screen spinners.
 const PUBLIC_ROUTES = [
   "/",
@@ -95,7 +87,7 @@ function StaffRoute({ children }) {
 }
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, authError, navigateToLogin } = useAuth();
+  const { isLoadingAuth, authError, navigateToLogin, isStaff } = useAuth();
   const location = useLocation();
 
   // Public & Auth routes (landing, login, register, legal) must render instantly — never gate them.
@@ -103,11 +95,7 @@ const AuthenticatedApp = () => {
 
   // Show loading spinner while resolving auth — but ONLY for protected/dashboard routes.
   if (!isPublicRoute && isLoadingAuth) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center bg-background">
-        <div className="w-8 h-8 border-4 border-muted border-t-primary rounded-full animate-spin"></div>
-      </div>
-    );
+    return <PageLoader label="Checking your account…" />;
   }
 
   // Handle authentication errors
@@ -124,7 +112,7 @@ const AuthenticatedApp = () => {
   // Render the main app with code-split lazy routes
   return (
     <>
-      <PageTransitionCurtain />
+      <RouteAccent />
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={<Landing />} />
@@ -173,7 +161,7 @@ const AuthenticatedApp = () => {
             <Route path="/help-center" element={<HelpCenter />} />
             <Route path="/account-management" element={<AccountManagement />} />
             <Route path="/admin" element={<StaffRoute><AdminDashboard /></StaffRoute>} />
-            <Route path="/super-admins" element={<Navigate to="/admin" replace />} />
+            <Route path="/super-admins" element={<Navigate to={isStaff ? "/admin" : "/dashboard"} replace />} />
           </Route>
         </Route>
         <Route path="*" element={<PageNotFound />} />

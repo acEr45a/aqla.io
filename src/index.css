@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
 @import "locomotive-scroll/locomotive-scroll.css";
 
 @font-face {
@@ -15,43 +14,52 @@
 
 @layer base {
   :root {
-    --background: 26 14% 6%;
-    --foreground: 40 24% 93%;
-    --card: 26 11% 8%;
-    --card-foreground: 40 24% 93%;
-    --popover: 26 12% 8%;
-    --popover-foreground: 40 24% 93%;
-    --primary: 75 82% 60%;
-    --primary-foreground: 26 14% 8%;
-    --secondary: 26 9% 13%;
-    --secondary-foreground: 40 24% 93%;
-    --muted: 26 9% 12%;
-    --muted-foreground: 35 9% 58%;
-    --accent: 26 9% 14%;
-    --accent-foreground: 40 24% 93%;
+    color-scheme: dark;
+    --aqla-graphite: #0B1013;
+    --aqla-slate: #19262B;
+    --aqla-stone: #E5EBE4;
+    --aqla-sage: #89A89A;
+    --aqla-lime: #C9F24E;
+    --aqla-muted: #A6B5AD;
+    --aqla-border: #35453F;
+    /* HSL triples retain Tailwind's opacity modifier support. */
+    --background: 202.5 26.667% 5.882%;
+    --foreground: 111.429 14.894% 90.784%;
+    --card: 196.667 26.471% 13.333%;
+    --card-foreground: 111.429 14.894% 90.784%;
+    --popover: 196.667 26.471% 13.333%;
+    --popover-foreground: 111.429 14.894% 90.784%;
+    --primary: 75 86.316% 62.745%;
+    --primary-foreground: 202.5 26.667% 5.882%;
+    --secondary: 196.667 26.471% 13.333%;
+    --secondary-foreground: 111.429 14.894% 90.784%;
+    --muted: 196.667 26.471% 13.333%;
+    --muted-foreground: 148 9.202% 68.039%;
+    --accent: 163 15% 18%;
+    --accent-foreground: 111.429 14.894% 90.784%;
     --destructive: 8 70% 58%;
     --destructive-foreground: 0 0% 98%;
-    --border: 30 9% 15%;
-    --input: 30 9% 17%;
-    --ring: 75 82% 60%;
+    --border: 157.5 13.115% 23.922%;
+    --input: 157.5 13.115% 23.922%;
+    --ring: 75 86.316% 62.745%;
     --chart-1: 75 82% 60%;
     --chart-2: 224 90% 70%;
     --chart-3: 190 75% 60%;
     --chart-4: 40 90% 62%;
     --chart-5: 8 70% 62%;
     --radius: 1rem;
-    --font-heading: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
-    --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
-    --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+    --font-heading: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Outfit', ui-sans-serif, system-ui, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-    --sidebar-background: 26 12% 7%;
-    --sidebar-foreground: 35 9% 62%;
-    --sidebar-primary: 75 82% 60%;
-    --sidebar-primary-foreground: 26 14% 8%;
-    --sidebar-accent: 26 9% 12%;
-    --sidebar-accent-foreground: 40 24% 93%;
-    --sidebar-border: 30 9% 13%;
-    --sidebar-ring: 75 82% 60%;
+    --sidebar-background: 202.5 26.667% 5.882%;
+    --sidebar-foreground: 148 9.202% 68.039%;
+    --sidebar-primary: 75 86.316% 62.745%;
+    --sidebar-primary-foreground: 202.5 26.667% 5.882%;
+    --sidebar-accent: 196.667 26.471% 13.333%;
+    --sidebar-accent-foreground: 111.429 14.894% 90.784%;
+    --sidebar-border: 157.5 13.115% 23.922%;
+    --sidebar-ring: 75 86.316% 62.745%;
   }
 }
 
@@ -74,14 +82,14 @@
   .scrollbar-none { scrollbar-width: none; -ms-overflow-style: none; }
   .scrollbar-none::-webkit-scrollbar { display: none; }
   .aqla-panel {
-    background: linear-gradient(160deg, hsl(26 11% 9% / 0.85), hsl(26 12% 7% / 0.7));
-    border: 1px solid hsl(30 9% 16% / 0.8);
+    background: linear-gradient(160deg, hsl(var(--card) / 0.85), hsl(var(--background) / 0.7));
+    border: 1px solid hsl(var(--border) / 0.8);
     backdrop-filter: blur(12px);
   }
   .aqla-glow {
     background:
-      radial-gradient(ellipse 60% 45% at 70% 8%, hsl(224 60% 40% / 0.12), transparent 60%),
-      radial-gradient(ellipse 45% 35% at 15% 90%, hsl(75 60% 40% / 0.07), transparent 60%);
+      radial-gradient(ellipse 60% 45% at 70% 8%, hsl(152.903 15.122% 59.804% / 0.1), transparent 60%),
+      radial-gradient(ellipse 45% 35% at 15% 90%, hsl(var(--primary) / 0.04), transparent 60%);
   }
   .aqla-grain::after {
     content: "";
@@ -98,6 +106,71 @@
 .text-\[11px\] {
   font-size: 0.75rem;
   line-height: 1rem;
+}
+
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+
+/* The member navigation is fixed. Leave space when tabbing to lower controls. */
+@media (max-width: 767px) {
+  .aqla-member > main :focus-visible {
+    scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* A clipped outline disappears inside the fixed bottom bar. */
+.aqla-member > nav :focus-visible {
+  outline-offset: -3px;
+}
+
+.aqla-filament {
+  width: clamp(1.75rem, 14vw, 6rem);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, hsl(var(--primary) / .55));
+  position: relative;
+}
+.aqla-filament::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: hsl(var(--primary));
+  box-shadow: 0 0 10px hsl(var(--primary) / .55);
+}
+.aqla-route-glint {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aqla-wait { animation: aqla-wait-in 200ms ease-out 120ms backwards; }
+  .aqla-filament::after { animation: aqla-converge 1.65s cubic-bezier(.32,0,.22,1) infinite; }
+  .aqla-route-glint {
+    display: block;
+    pointer-events: none;
+    position: fixed;
+    z-index: 100;
+    inset: 0 auto auto 0;
+    height: 2px;
+    width: 55%;
+    background: linear-gradient(90deg, transparent, hsl(var(--primary)), transparent);
+    animation: aqla-glide 440ms cubic-bezier(.22,.65,.3,1) both;
+  }
+}
+@keyframes aqla-wait-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+@keyframes aqla-converge {
+  0% { opacity: 0; transform: translateX(clamp(-6rem,-14vw,-1.75rem)); }
+  40% { opacity: 1; }
+  85%, 100% { opacity: 0; transform: translateX(0); }
+}
+@keyframes aqla-glide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(185%); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

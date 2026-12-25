@@ -1,54 +1,52 @@
+import { useAuth } from "@/lib/AuthContext";
+import PageLoader from "@/components/common/PageLoader";
 import React, { useEffect, useState } from "react";
 import { Outlet, NavLink, useLocation } from "react-router-dom";
 
 import GuestTestSync from "@/components/GuestTestSync";
-import AqlaAssistant from "@/components/coach/AqlaAssistant";
 import ReassessmentPrompt from "@/components/ReassessmentPrompt";
 import DailyCheckInPrompt from "@/components/today/DailyCheckInPrompt";
 import RecommendationModal from "@/components/today/RecommendationModal";
-import PlanReviewGate from "@/components/review/PlanReviewGate";
 import UserAccountBox from "@/components/UserAccountBox";
 import MobileNav from "@/components/nav/MobileNav";
 import AqlaLogo from "@/components/AqlaLogo";
-import { Sun, Radar, ClipboardList, FlaskConical, TrendingUp, MessageCircle, Gamepad2, Settings, ShieldCheck, Stethoscope, History, Mail, Globe2 } from "lucide-react";
-import { useAuth } from "@/lib/AuthContext";
+import { Sun, Radar, ClipboardList, FlaskConical, TrendingUp, Gamepad2, Settings, ShieldCheck, ListChecks, Mail, ChevronDown, Globe2, History } from "lucide-react";
 import { apiClient } from "@/api/apiClient";
 import { getPublicSettings } from "@/lib/captcha";
 import { getVisitMeta } from "@/lib/visitMeta";
 import { localDateKey } from "@/lib/dateKey";
-
 import PulseActivityReporter from "@/components/pulse/PulseActivityReporter";
 
-const NAV = [
-  { to: "/dashboard", label: "Dashboard", icon: Sun },
-  { to: "/history", label: "History", icon: History },
-  { to: "/map", label: "Brain Map", icon: Radar },
-  { to: "/community", label: "The Pulse", icon: Globe2 },
-  { to: "/games", label: "Train", icon: Gamepad2 },
-  { to: "/protocol", label: "Protocol", icon: ClipboardList },
-  { to: "/toolkit", label: "AQLA Labs", icon: FlaskConical },
-  { to: "/progress", label: "Progress", icon: TrendingUp },
-  { to: "/coach", label: "AQLA Intelligence", icon: MessageCircle },
-  { to: "/settings", label: "Settings", icon: Settings },
+const primaryNav = [
+  { to: "/dashboard", label: "Today", icon: Sun },
+  { to: "/mind", label: "Your mind", icon: Radar },
+  { to: "/progress", label: "Results", icon: TrendingUp },
 ];
 
-const DESKTOP_HIDDEN = ["/settings"];
+const tools = [
+  { to: "/history", label: "History", icon: History },
+  { to: "/tests", label: "Practice tasks", icon: ListChecks },
+  { to: "/protocol", label: "Protocol", icon: ClipboardList },
+  { to: "/community", label: "The Pulse", icon: Globe2 },
+  { to: "/games", label: "Games", icon: Gamepad2 },
+  { to: "/toolkit", label: "AQLA Labs", icon: FlaskConical },
+];
 
-const SHORT_LABELS = { "Brain Map": "Map", Experiments: "Trials", "AQLA Labs": "Labs", Dashboard: "Home", "AQLA Intelligence": "AQLA" };
-const PRIMARY_ROUTES = ["/dashboard", "/map", "/protocol", "/coach"];
-const mobileItem = (item) => ({ ...item, label: SHORT_LABELS[item.label] || item.label });
-const PRIMARY_NAV = NAV.filter((item) => PRIMARY_ROUTES.includes(item.to)).map(mobileItem);
-const SECONDARY_NAV = NAV.filter((item) => !PRIMARY_ROUTES.includes(item.to)).map(mobileItem);
+function DesktopLinks({ items }) {
+  return items.map(({ to, label, icon: Icon }) => (
+    <NavLink key={to} to={to} className={({ isActive }) =>
+      `flex min-h-11 items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
+        isActive ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"}`}>
+      <Icon aria-hidden="true" className="w-4 h-4" strokeWidth={1.75} />
+      {label}
+    </NavLink>
+  ));
+}
 
 export default function AppLayout() {
-  const { user, isStaff } = useAuth();
-  const [testMode, setTestMode] = useState(false);
+  const { user } = useAuth();
   const { pathname } = useLocation();
-  const onAdmin = pathname.startsWith("/admin");
-  const onCoach = pathname === "/coach";
-  useEffect(() => {
-    getPublicSettings().then((s) => setTestMode(!!s.test_mode)).catch(() => {});
-  }, []);
+
   useEffect(() => {
     apiClient.appLogs?.logUserInApp?.(pathname).catch(() => {});
     const meta = getVisitMeta();
@@ -58,58 +56,70 @@ export default function AppLayout() {
       ...meta,
     }, false).catch(() => {});
   }, [pathname]);
+
+  // Reset member UI on account changes without replaying guest sync or visit logging.
+  return (
+    <>
+      <GuestTestSync />
+      <MemberShell key={user?.id} pathname={pathname} />
+    </>
+  );
+}
+
+function MemberShell({ pathname }) {
+  const { user, isStaff } = useAuth();
+  const role = user?.role;
+  const [testMode, setTestMode] = useState(false);
+  const allowPrompts = pathname !== "/mind" && pathname !== "/toolkit";
+  useEffect(() => {
+    getPublicSettings().then((s) => setTestMode(!!s.test_mode)).catch(() => {});
+  }, []);
   const extraNav = [];
   if (isStaff) {
     extraNav.push({ to: "/inbox", label: "Inbox", icon: Mail });
     extraNav.push({ to: "/admin", label: "Admin", icon: ShieldCheck });
   }
-  if (isStaff || user?.role === "clinician") {
-    extraNav.push({ to: "/clinician", label: "Clinician", icon: Stethoscope });
-  }
-  const nav = [...NAV, ...extraNav];
-  const primaryNav = nav.filter((item) => PRIMARY_ROUTES.includes(item.to)).map(mobileItem);
-  const secondaryNav = nav.filter((item) => !PRIMARY_ROUTES.includes(item.to)).map(mobileItem);
+  const secondaryNav = [...tools, ...extraNav, { to: "/settings", label: "Settings", icon: Settings }];
   return (
-    <div className="min-h-screen bg-background aqla-glow">
+    <div className="aqla-member min-h-screen bg-background aqla-glow">
+      <a href="#member-content" className="sr-only focus:fixed focus:not-sr-only focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:text-primary-foreground">
+        Skip to main content
+      </a>
       <PulseActivityReporter />
-      <GuestTestSync />
-      {!onAdmin && !onCoach && <AqlaAssistant />}
-      {/* Member-only overlays: gated on non-staff role so staff modals never
-          stack over /admin or /clinician (Entry 018: ReassessmentPrompt ate
-          the ops-launcher click on /admin). Role is already resolved here for
-          the staff nav; timing shift equals nav-appearance timing. */}
-      {!isStaff && <ReassessmentPrompt />}
-      {!isStaff && <DailyCheckInPrompt />}
-      {!isStaff && <RecommendationModal />}
-      {!isStaff && <PlanReviewGate />}
-      <aside className="hidden md:flex fixed inset-y-0 left-0 w-56 flex-col border-r border-border/60 bg-sidebar/60 backdrop-blur-md z-40">
-        <div className="px-6 py-7 flex items-center gap-2.5">
+      {/* Member-only overlays */}
+      {!isStaff && allowPrompts && <DailyCheckInPrompt />}
+      {!isStaff && allowPrompts && <RecommendationModal />}
+      <aside className="hidden md:flex fixed inset-y-0 left-0 w-56 flex-col overflow-y-auto border-r border-border/60 bg-sidebar/60 backdrop-blur-md z-40">
+        <div className="px-6 py-7 [@media(max-height:500px)]:py-3 flex items-center gap-2.5">
           <AqlaLogo showWordmark={false} className="shrink-0 text-foreground" />
           <div className="min-w-0">
             <span className="font-display text-xl tracking-tight text-foreground">AQLA</span>
-            <span className="block text-[11px] text-muted-foreground mt-0.5">Personal Brain OS</span>
+            <span className="block text-[11px] text-muted-foreground mt-0.5">Your cognitive story</span>
           </div>
         </div>
-        <nav className="flex-1 px-3 space-y-1">
-          {nav.filter((item) => !DESKTOP_HIDDEN.includes(item.to)).map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
-                isActive ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"}`}>
-              <Icon className="w-4 h-4" strokeWidth={1.75} />
-              {label}
-            </NavLink>
-          ))}
+        <nav aria-label="Main" className="flex-1 min-h-28 overflow-y-auto px-3 space-y-1 py-2">
+          <DesktopLinks items={primaryNav} />
+          <details className="group" open={tools.some(item => item.to === pathname)}>
+            <summary className="flex items-center justify-between cursor-pointer list-none px-3 py-3 text-sm text-muted-foreground hover:text-foreground">
+              More <ChevronDown className="w-4 h-4 group-open:rotate-180" />
+            </summary>
+            <DesktopLinks items={tools} />
+          </details>
+          <DesktopLinks items={extraNav} />
         </nav>
         <UserAccountBox />
       </aside>
 
-      <main className="md:pl-56 pb-24 md:pb-10">
+      <main id="member-content" tabIndex={-1} className="md:pl-56 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10">
         {testMode && isStaff && (
           <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-center text-xs text-amber-300">
             Test Mode is ON. QA bypass features are active. Disable it in the admin console when not testing.
           </div>
         )}
-        <Outlet />
+        {pathname === "/dashboard" && role && !isStaff && <ReassessmentPrompt />}
+        <React.Suspense fallback={<PageLoader inline />}>
+          <Outlet />
+        </React.Suspense>
       </main>
 
       <MobileNav primary={primaryNav} secondary={secondaryNav} />
