@@ -5,7 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getPublicSettings, clearSettingsCache } from "@/lib/captcha";
+import { clearSettingsCache } from "@/lib/captcha";
 import {
   Beaker, Loader2, Plus, Copy, Trash2, ChevronDown, ChevronRight,
   FlaskConical, UserPlus, Brain, Activity, Shield, ClipboardCheck,
@@ -90,6 +90,8 @@ export default function TestingPanel() {
   const [testMode, setTestMode] = useState(false);
   const [testModeLoading, setTestModeLoading] = useState(true);
   const [testModeSaving, setTestModeSaving] = useState(false);
+  const [testModeReady, setTestModeReady] = useState(false);
+  const [testModeError, setTestModeError] = useState("");
 
   // Test accounts
   const [accounts, setAccounts] = useState([]);
@@ -119,19 +121,33 @@ export default function TestingPanel() {
 
   // ─── Load test mode ─────────────────────────────────────────────────────
   useEffect(() => {
-    getPublicSettings()
-      .then((s) => { setTestMode(!!s.test_mode); setTestModeLoading(false); })
-      .catch(() => setTestModeLoading(false));
+    let active = true;
+    apiClient.functions.invoke("getAppSettings", {})
+      .then(({ data }) => {
+        if (!data?.id) throw new Error("App settings row is missing.");
+        if (active) {
+          setTestMode(data.test_mode === true);
+          setTestModeReady(true);
+        }
+      })
+      .catch(() => { if (active) setTestModeError("Could not load Test Mode. Reload and try again."); })
+      .finally(() => { if (active) setTestModeLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const toggleTestMode = async (checked) => {
     setTestModeSaving(true);
+    setTestModeError("");
     try {
-      await apiClient.functions.invoke("updateAppSettings", { test_mode: checked });
-      setTestMode(checked);
+      const { data } = await apiClient.functions.invoke("updateAppSettings", { test_mode: checked });
+      setTestMode(data.test_mode);
       clearSettingsCache();
-    } catch { /* ignore */ }
-    setTestModeSaving(false);
+      window.dispatchEvent(new CustomEvent("aqla:test-mode", { detail: data.test_mode }));
+    } catch {
+      setTestModeError("Could not save Test Mode. Reload to check the current setting before retrying.");
+    } finally {
+      setTestModeSaving(false);
+    }
   };
 
   // ─── Load test accounts ────────────────────────────────────────────────
@@ -279,15 +295,16 @@ export default function TestingPanel() {
             <div>
               <p className="font-display text-foreground">Test Mode</p>
               <p className="text-xs text-muted-foreground mt-0.5 max-w-md">
-                Enables landing-page skip for QA. Authentication still requires verification. This setting is global — disable when not actively testing.
+                Shows a QA notice to staff. This setting is global and does not change sign-in verification.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {testModeSaving && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-            <Switch checked={testMode} onCheckedChange={toggleTestMode} disabled={testModeLoading || testModeSaving} />
+            <Switch aria-label="Test Mode" checked={testMode} onCheckedChange={toggleTestMode} disabled={!testModeReady || testModeLoading || testModeSaving} />
           </div>
         </div>
+        {testModeError && <p role="alert" className="mt-3 text-sm text-destructive">{testModeError}</p>}
       </section>
 
       {/* ─── Section 2: 1-Click Preset Personas ─────────────────────────── */}

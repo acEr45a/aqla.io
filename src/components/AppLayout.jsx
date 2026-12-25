@@ -70,7 +70,19 @@ function MemberShell({ pathname }) {
   const [testMode, setTestMode] = useState(false);
   const allowPrompts = pathname !== "/mind" && pathname !== "/toolkit";
   useEffect(() => {
-    getPublicSettings().then((s) => setTestMode(!!s.test_mode)).catch(() => {});
+    let readIsCurrent = true;
+    const onTestMode = (event) => {
+      readIsCurrent = false;
+      setTestMode(event.detail === true);
+    };
+    window.addEventListener("aqla:test-mode", onTestMode);
+    getPublicSettings().then((s) => {
+      if (readIsCurrent) setTestMode(s.test_mode === true);
+    }).catch(() => {});
+    return () => {
+      readIsCurrent = false;
+      window.removeEventListener("aqla:test-mode", onTestMode);
+    };
   }, []);
   const extraNav = [];
   if (isStaff) {
@@ -111,7 +123,7 @@ function MemberShell({ pathname }) {
       <main id="member-content" tabIndex={-1} className="md:pl-56 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10">
         {testMode && isStaff && (
           <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-center text-xs text-amber-300">
-            Test Mode is ON. QA bypass features are active. Disable it in the admin console when not testing.
+            Test Mode is ON for staff QA. Sign-in verification is unchanged.
           </div>
         )}
         {pathname === "/dashboard" && role && !isStaff && <ReassessmentPrompt />}

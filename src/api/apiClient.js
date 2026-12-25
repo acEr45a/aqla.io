@@ -605,26 +605,34 @@ export const agents = {
 };
 
 // Backend function invocations layer
+// Existing installations can have duplicate rows from legacy ID-less upserts.
+// Keep the last saved choice and use the same row for reads and writes.
+const readAppSettings = () => supabase.from('app_settings').select('*')
+  .order('created_at', { ascending: false, nullsFirst: false })
+  .order('id', { ascending: true }).limit(1).maybeSingle();
+
 export const functions = {
   async invoke(functionName, payload = {}) {
     // 1. Direct high-reliability handlers for known platform operations
     if (functionName === 'getAppSettings') {
-      try {
-        const { data } = await supabase.from('app_settings').select('*').limit(1).maybeSingle();
-        return { data: data || { test_mode: false }, ...(data || { test_mode: false }) };
-      } catch {
-        return { data: { test_mode: false }, test_mode: false };
-      }
+      const { data, error } = await readAppSettings();
+      if (error) throw error;
+      const settings = data ?? { test_mode: false };
+      return { data: settings, ...settings };
     }
 
     if (functionName === 'updateAppSettings') {
-      try {
-        const { data, error } = await supabase.from('app_settings').upsert([payload]).select().maybeSingle();
-        if (error) throw error;
-        return { data: data || payload, ...(data || payload) };
-      } catch (e) {
-        return { data: payload, ...payload };
+      if (typeof payload.test_mode !== 'boolean') throw new Error('Invalid Test Mode value.');
+      const { data: current, error: readError } = await readAppSettings();
+      if (readError) throw readError;
+      if (!current?.id) throw new Error('App settings row is missing.');
+      const { data, error } = await supabase.from('app_settings')
+        .update({ test_mode: payload.test_mode }).eq('id', current.id).select().maybeSingle();
+      if (error) throw error;
+      if (data?.id !== current.id || data?.test_mode !== payload.test_mode) {
+        throw new Error('App settings update was not confirmed.');
       }
+      return { data, ...data };
     }
 
     if (functionName === 'getMemberData') {
