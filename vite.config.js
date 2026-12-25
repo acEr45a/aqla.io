@@ -20,8 +20,9 @@ export default defineConfig({
           'vendor-react':   ['react', 'react-dom', 'react-router-dom'],
           'vendor-supabase': ['@supabase/supabase-js'],
           'vendor-ui':      ['framer-motion', 'lucide-react', '@tanstack/react-query'],
-          // Three.js stack — loaded only when AuthBrainPanel lazy-imports
-          'vendor-three':   ['three', '@react-three/fiber', '@react-three/drei', '@react-three/postprocessing', 'postprocessing'],
+          // Let Rollup follow the lazy scene imports. Grouping Three, Fiber
+          // and postprocessing here also pulled shared app helpers into
+          // that chunk, forcing text-only routes to preload the 3D engine.
         },
       },
     },
