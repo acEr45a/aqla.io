@@ -19,7 +19,7 @@ export default function AppHealthPanel() {
   const [builderPrompt, setBuilderPrompt] = useState({});
 
   const runTest = async () => {
-    setRunning(true); setError("");
+    setRunning(true); setError(""); setResult(null);
     try {
       const res = await apiClient.functions.invoke("runAppDiagnostics", {});
       if (res.data?.checks) setResult(res.data);
@@ -63,17 +63,17 @@ export default function AppHealthPanel() {
           <Activity className="h-4 w-4 text-primary" />
           <div>
             <p className="font-display text-foreground">App health</p>
-            <p className="text-xs text-muted-foreground">Live diagnostics across data, backend, and delivery.</p>
+            <p className="text-xs text-muted-foreground">Check data, backend and delivery services.</p>
           </div>
         </div>
         <button onClick={runTest} disabled={running}
           className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
           {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          Run full app test
+          Check availability
         </button>
       </div>
 
-      {error && <p className="mt-4 text-xs text-destructive">{error}</p>}
+      {error && <p role="status" className="mt-4 text-xs text-destructive">{error}</p>}
 
       {!result && running && (
         <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">Running diagnostics…</div>

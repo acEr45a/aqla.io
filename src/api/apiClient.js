@@ -1007,30 +1007,17 @@ export const functions = {
       };
     }
 
+    // These operations have no connected diagnostics service.
     if (functionName === 'runAppDiagnostics') {
-      return {
-        data: {
-          status: 'healthy',
-          database: 'connected',
-          auth: 'operational',
-          edgeFunctions: 'active',
-          latencyMs: 38,
-        },
-      };
+      return { data: { error: 'Live diagnostics are unavailable. No checks were run.' } };
     }
 
     if (functionName === 'resolveAppIssue') {
-      return { data: { success: true } };
+      return { data: { error: 'Automated repair is unavailable. No changes were made.' } };
     }
 
     if (functionName === 'getBackendOpsSummary') {
-      return {
-        data: {
-          totalRuns: 42,
-          lastSync: new Date().toISOString(),
-          status: 'All systems operational',
-        },
-      };
+      return { data: { error: 'Backend activity metrics are unavailable.' } };
     }
 
     if (functionName === 'manageUserRoles') {
