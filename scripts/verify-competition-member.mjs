@@ -7,7 +7,7 @@ const suites = [
   "dashboard-navigation", "auth-captcha", "experiment-history", "story-browser",
   "member-switch", "member-records", "results-history", "practice-labs",
   "member-guides", "pulse-navigation", "theme", "staff-access",
-  "admin-delivery", "inbox-attachments",
+  "release-blockers", "admin-delivery", "inbox-attachments",
 ];
 const requested = process.argv.slice(2);
 if (requested.some(name => !suites.includes(name))) {
