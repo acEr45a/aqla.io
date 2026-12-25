@@ -18,20 +18,20 @@ export default function ReportRow({ kind, title, date, subtitle, onDownload, dis
   };
 
   return (
-    <div className="flex items-center gap-4 bg-card/60 px-4 md:px-5 py-4">
-      <span className="text-[10px] font-medium px-2.5 py-1 rounded-full border shrink-0"
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:gap-4 bg-card/60 px-4 md:px-5 py-4">
+      <span className="justify-self-start text-xs font-medium px-2.5 py-1 rounded-full border shrink-0"
         style={{ color: KIND_COLORS[kind], borderColor: `${KIND_COLORS[kind]}40`, background: `${KIND_COLORS[kind]}10` }}>
         {KIND_LABELS[kind] || kind}
       </span>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm text-foreground truncate">{title}</p>
+      <div className="col-span-2 row-start-2 flex-1 min-w-0 [overflow-wrap:anywhere]">
+        <p className="text-sm text-foreground">{title}</p>
         <p className="text-xs text-muted-foreground mt-0.5">{subtitle || date}</p>
         {disabled && disabledReason && (
           <p className="mt-1 text-[11px] text-[#F2C04E]">⚠️ {disabledReason}</p>
         )}
       </div>
-      <button onClick={handleClick} disabled={loading || disabled}
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-border hover:border-foreground/30 transition-colors text-xs text-foreground disabled:opacity-50 shrink-0">
+      <button aria-label={`Download PDF for ${title}`} aria-busy={loading} onClick={handleClick} disabled={loading || disabled}
+        className="col-start-2 row-start-1 inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 rounded-full border border-border hover:border-foreground/30 transition-colors text-xs text-foreground disabled:opacity-50 shrink-0">
         {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
         PDF
       </button>

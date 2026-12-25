@@ -3,9 +3,9 @@ import { localDateKey } from "@/lib/dateKey";
 import { PROTOCOL_FAMILIES } from "@/lib/protocols";
 import { AqlaPdf, readinessOf, prettyTest } from "@/lib/pdf/aqlaPdfCore";
 
-export function generateDailyPdf({ user, protocol, checkIns = [], domains = [], healthProfile, cognitiveTests = [], theme }) {
-  const today = localDateKey();
-  const dateStr = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+export function generateDailyPdf({ reportDate = new Date(), user, protocol, checkIns = [], domains = [], healthProfile, cognitiveTests = [], theme }) {
+  const today = localDateKey(reportDate);
+  const dateStr = reportDate.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   const firstName = user?.full_name?.split(" ")[0] || "there";
   const familyMeta = PROTOCOL_FAMILIES.find((x) => x.key === protocol?.family);
 
@@ -36,8 +36,8 @@ export function generateDailyPdf({ user, protocol, checkIns = [], domains = [], 
   }
 
   // Cycle progress
-  const startD = protocol?.start_date ? new Date(protocol.start_date) : new Date();
-  const dayNum = Math.max(1, Math.floor((new Date() - startD) / 86400000) + 1);
+  const startD = protocol?.start_date?.slice(0, 10) || today;
+  const dayNum = Math.max(1, Math.floor((Date.parse(today) - Date.parse(startD)) / 86400000) + 1);
   const totalDays = protocol?.duration_days || 14;
   f.label(`Cycle progress — Day ${Math.min(dayNum, totalDays)} of ${totalDays}${familyMeta ? ` · ${familyMeta.name}` : ""}`);
   f.bar(f.x(0), f.y, f.CW, Math.min((dayNum / totalDays) * 100, 100), t.accent, 5);

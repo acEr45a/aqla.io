@@ -2,14 +2,14 @@
 import { readinessOf, avgOf, prettyTest, inPeriod } from "@/lib/pdf/aqlaPdfCore";
 
 export function periodData({ periodStart, periodEnd, checkIns = [], sessions = [], cognitiveTests = [] }) {
-  const start = new Date(periodStart);
-  const end = new Date(periodEnd);
-  end.setHours(23, 59, 59);
+  const start = new Date(periodStart + "T00:00:00");
+  const end = new Date(periodEnd + "T00:00:00");
+  end.setHours(23, 59, 59, 999);
   const periodDays = Math.max(1, Math.round((end - start) / 86400000));
   return {
     start, end, periodDays,
     fmt: (d) => d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }),
-    periodCheckIns: checkIns.filter((c) => inPeriod(c.date, start, end)).sort((a, b) => a.date.localeCompare(b.date)),
+    periodCheckIns: checkIns.filter((c) => c.date >= periodStart && c.date <= periodEnd).sort((a, b) => a.date.localeCompare(b.date)),
     periodSessions: sessions.filter((s) => inPeriod(s.completed_date, start, end)),
     periodTests: cognitiveTests.filter((x) => inPeriod(x.completed_date, start, end)),
   };

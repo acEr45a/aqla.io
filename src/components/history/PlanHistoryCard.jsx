@@ -8,8 +8,8 @@ export default function PlanHistoryCard({ protocol, onDownload, downloadDisabled
   const color = FAMILY_COLORS[protocol.family] || "#C9F24E";
 
   return (
-    <div className="aqla-panel rounded-2xl overflow-hidden">
-      <button onClick={() => setOpen(!open)} className="w-full flex items-center gap-4 px-5 py-4 text-left">
+    <div className="aqla-panel rounded-2xl [overflow-wrap:anywhere]">
+      <button aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-2xl w-full flex items-center gap-4 px-5 py-4 text-left">
         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: color }} />
         <div className="flex-1 min-w-0">
           <p className="text-sm text-foreground">{protocol.name}</p>
@@ -37,8 +37,8 @@ export default function PlanHistoryCard({ protocol, onDownload, downloadDisabled
             </ul>
           )}
           <button onClick={onDownload} disabled={downloadDisabled}
-            className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-border hover:border-foreground/30 transition-colors text-xs text-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border">
-            <FileDown className="w-3.5 h-3.5" /> Download full cycle report (PDF)
+            className="mt-4 max-w-full min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-border hover:border-foreground/30 transition-colors text-xs text-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border">
+            <FileDown aria-hidden="true" className="w-3.5 h-3.5 shrink-0" /> Download cycle report (PDF)
           </button>
           {downloadDisabled && disabledReason && (
             <p className="mt-2 text-[11px] text-[#F2C04E]">⚠️ {disabledReason}</p>

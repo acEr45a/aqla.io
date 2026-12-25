@@ -1,53 +1,17 @@
+import PageLoader from "@/components/common/PageLoader";
 import React, { useEffect, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
-import { Users, ArrowRight } from "lucide-react";
-import { apiClient } from "@/api/apiClient";
+import { ListChecks, Archive } from "lucide-react";
+import { useAuth } from "@/lib/AuthContext";
+import { supabase } from "@/lib/supabase";
+import { average, checkInWindow, clarityComparison, validCheckIns } from "@/lib/checkInSummary";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import TestScoreTimeline from "@/components/progress/TestScoreTimeline";
 
-// Rule-based observations derived only from the user's recorded check-ins — no fabricated insights.
-function deriveInsights(checkIns) {
-  const rows = (checkIns || []).filter((c) => c.valid !== false);
-  if (rows.length < 5) return null;
-  const avg = (key) => {
-    const v = rows.map((c) => c[key]).filter((x) => x != null);
-    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-  };
-  const insights = [];
-  const clarity = avg("clarity");
-  if (clarity != null) {
-    insights.push({ text: `Your average mental clarity is ${clarity.toFixed(1)}/10 across ${rows.length} check-ins.`, conf: "observed from your check-ins" });
-    const half = Math.floor(rows.length / 2);
-    const older = rows.slice(half).map((c) => c.clarity).filter((x) => x != null);
-    const recent = rows.slice(0, half).map((c) => c.clarity).filter((x) => x != null);
-    if (older.length && recent.length) {
-      const diff = recent.reduce((a, b) => a + b, 0) / recent.length - older.reduce((a, b) => a + b, 0) / older.length;
-      insights.push({
-        text: Math.abs(diff) < 0.5
-          ? "Your clarity has been stable over this period."
-          : `Your clarity is trending ${diff > 0 ? "up" : "down"} (${diff > 0 ? "+" : ""}${diff.toFixed(1)} recent vs earlier check-ins).`,
-        conf: "observed trend — correlation only",
-      });
-    }
-  }
-  const stress = avg("stress");
-  if (stress != null && stress >= 7) {
-    insights.push({ text: `Your average stress is ${stress.toFixed(1)}/10 — currently your most elevated signal.`, conf: "observed from your check-ins" });
-  }
-  const withCaffeine = rows.filter((c) => c.caffeine_drinks && c.caffeine_drinks.trim() && c.caffeine_drinks.trim().toLowerCase() !== "none");
-  if (withCaffeine.length) {
-    const times = withCaffeine.map((c) => c.caffeine_last_time).filter((t) => t && t.trim());
-    insights.push({
-      text: `You logged caffeine on ${withCaffeine.length} of ${rows.length} check-ins${times.length ? `, with your last serving recorded ${times.length} time${times.length > 1 ? "s" : ""} (most recently ${times[0]})` : ""}.`,
-      conf: "recorded from your check-ins",
-    });
-  }
-  const sleep = avg("sleep_quality");
-  if (sleep != null && sleep < 6) {
-    insights.push({ text: `Your average sleep quality is ${sleep.toFixed(1)}/10 — below the 6/10 threshold AQLA watches for recovery.`, conf: "observed from your check-ins" });
-  }
-  return insights;
-}
+// Date-only ISO keys parse at UTC midnight. Format in UTC to preserve the recorded day.
+const dayLabel = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+const tickLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 const SIGNAL_AVERAGES = [
   { key: "clarity", label: "Mental clarity" },
@@ -57,103 +21,121 @@ const SIGNAL_AVERAGES = [
 ];
 
 export default function Progress() {
+  const { user, isLoadingAuth } = useAuth();
+  if (isLoadingAuth) return <PageLoader inline label="Checking your account…" />;
+  if (!user?.id) return <p role="alert">Sign in to view your records.</p>;
+  return <MemberProgress key={user.id} owner={user.id} />;
+}
+
+function MemberProgress({ owner }) {
+  const reduceMotion = useReducedMotion();
   const [checkIns, setCheckIns] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [now] = useState(() => new Date());
+  const { start, end } = checkInWindow(30, now);
 
   useEffect(() => {
-    apiClient.entities.DailyCheckIn.list("-date", 30).then((rows) => setCheckIns([...rows].reverse()));
-  }, []);
+    let active = true;
+    async function load() {
+      const { data, error } = await supabase.from("daily_check_ins")
+        // Older check-in tables omit the optional validity flag.
+        .select("*")
+        .eq("created_by_id", owner).gte("date", start).lte("date", end)
+        .order("date", { ascending: true });
+      if (error || !Array.isArray(data) || data.some(row => row?.created_by_id !== owner)) {
+        throw new Error("Could not confirm member records");
+      }
+      if (active) setCheckIns(validCheckIns(data, 30, now));
+    }
+    load().catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [owner, start, end, now]);
 
-  const data = (checkIns || []).map((c) => ({
-    date: c.date?.slice(5), clarity: c.clarity, energy: c.energy, sleep: c.sleep_quality,
+  const data = checkIns ?? [];
+  const comparison = clarityComparison(data);
+  const signalAverages = SIGNAL_AVERAGES.map(signal => ({
+    ...signal, value: average(data, signal.key),
   }));
-
-  const insights = deriveInsights(checkIns);
-  const validRows = (checkIns || []).filter((c) => c.valid !== false);
-  const signalAverages = validRows.length
-    ? SIGNAL_AVERAGES.map((s) => {
-        const v = validRows.map((c) => c[s.key]).filter((x) => x != null);
-        return v.length ? { ...s, value: v.reduce((a, b) => a + b, 0) / v.length } : null;
-      }).filter(Boolean)
-    : null;
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-      <p className="text-xs text-muted-foreground tracking-widest uppercase">Progress & insights</p>
-      <h1 className="mt-2 text-3xl md:text-4xl font-light text-foreground">Your signal landscape</h1>
+      <p className="text-xs text-muted-foreground tracking-widest uppercase">Results</p>
+      <h1 className="mt-2 text-3xl md:text-4xl font-light text-foreground">Your check-ins and task results</h1>
 
-      <Link to="/community-insights"
-        className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/40 p-5 hover:bg-secondary/40 transition-colors">
-        <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-primary/10 p-2 text-primary"><Users className="h-4 w-4" /></div>
-          <div>
-            <p className="font-display text-foreground">Community insights</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">See how your signals and domain scores compare with anonymised member averages.</p>
-          </div>
-        </div>
-        <ArrowRight className="h-4 w-4 text-muted-foreground" />
-      </Link>
+      <div className="mt-4 flex flex-wrap gap-x-6 text-sm">
+        <Link to="/mind#experiments" className="inline-flex items-center py-3 text-primary hover:underline">Experiment history</Link>
+        <Link to="/tests" className="inline-flex items-center gap-2 py-3 text-primary hover:underline">
+          <ListChecks size={16} /> Practice tasks
+        </Link>
+        <Link to="/history" className="inline-flex items-center gap-2 py-3 hover:underline">
+          <Archive size={16} /> Reports and plans
+        </Link>
+      </div>
 
       <section className="mt-10 aqla-panel rounded-3xl p-6 md:p-8">
-        <h2 className="font-display text-lg text-foreground mb-1">Cognitive signal timeline</h2>
-        <p className="text-xs text-muted-foreground mb-6">Mental clarity, energy, and sleep quality from your daily check-ins.</p>
-        {checkIns === null ? (
-          <div className="h-56 animate-pulse bg-secondary/40 rounded-xl" />
-        ) : data.length < 2 ? (
-          <div className="h-40 flex items-center justify-center text-center">
-            <p className="text-sm text-muted-foreground max-w-sm">
-              AQLA needs more observations before drawing a reliable conclusion. Two more check-ins will improve confidence.
-            </p>
-          </div>
-        ) : (
+        <h2 className="font-display text-lg text-foreground mb-1">Self-reported ratings</h2>
+        <p className="text-xs text-muted-foreground mb-4">
+          {dayLabel.formatRange(new Date(start), new Date(end))} · Last 30 calendar days
+          {checkIns && <> · {data.length} complete check-ins</>}
+        </p>
+        {failed ? <p role="alert">We couldn’t load your check-ins. Reload to try again.</p>
+          : checkIns === null ? <p role="status">Loading check-ins…</p>
+          : !data.length ? <p>No complete check-ins in this period.</p>
+          : data.length === 1 ? <p>One check-in recorded. A second will add a chart.</p> : (
+          <>
+          <p className="text-sm mb-3 flex flex-wrap gap-x-4 gap-y-1">
+            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-full bg-[hsl(var(--chart-1))]" />Clarity</span>
+            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-full bg-[hsl(var(--chart-2))]" />Energy</span>
+            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-full bg-[hsl(var(--chart-3))]" />Sleep quality</span>
+          </p>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data}>
+              <AreaChart data={data} accessibilityLayer title="Check-in ratings. Use left and right arrows to review each check-in.">
                 <defs>
-                  {[["gClarity", "#C9F24E"], ["gEnergy", "#7B94FF"], ["gSleep", "#5FD4E8"]].map(([id, c]) => (
+                  {[["gClarity", "hsl(var(--chart-1))"], ["gEnergy", "hsl(var(--chart-2))"], ["gSleep", "hsl(var(--chart-3))"]].map(([id, c]) => (
                     <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor={c} stopOpacity={0.25} />
                       <stop offset="100%" stopColor={c} stopOpacity={0} />
                     </linearGradient>
                   ))}
                 </defs>
-                <XAxis dataKey="date" stroke="#6b6559" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis domain={[0, 10]} stroke="#6b6559" fontSize={11} tickLine={false} axisLine={false} width={24} />
-                <Tooltip contentStyle={{ background: "hsl(26 11% 10%)", border: "1px solid hsl(30 9% 18%)", borderRadius: 12, fontSize: 12 }} />
-                <Area type="monotone" dataKey="clarity" name="Clarity" stroke="#C9F24E" fill="url(#gClarity)" strokeWidth={1.75} />
-                <Area type="monotone" dataKey="energy" name="Energy" stroke="#7B94FF" fill="url(#gEnergy)" strokeWidth={1.75} />
-                <Area type="monotone" dataKey="sleep" name="Sleep" stroke="#5FD4E8" fill="url(#gSleep)" strokeWidth={1.75} />
+                <XAxis dataKey="date" tickFormatter={date => tickLabel.format(new Date(date))}
+                  interval="preserveStartEnd" minTickGap={16} stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis domain={[0, 10]} stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} width={24} />
+                <Tooltip
+                  labelFormatter={date => date ? dayLabel.format(new Date(date)) : ""}
+                  isAnimationActive={!reduceMotion}
+                  contentStyle={{
+                    background: "hsl(var(--popover))", color: "hsl(var(--popover-foreground))",
+                    border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 14,
+                  }}
+                />
+                <Area isAnimationActive={!reduceMotion} type="linear" dataKey="clarity" name="Clarity" stroke="hsl(var(--chart-1))" fill="url(#gClarity)" strokeWidth={1.75} />
+                <Area isAnimationActive={!reduceMotion} type="linear" dataKey="energy" name="Energy" stroke="hsl(var(--chart-2))" fill="url(#gEnergy)" strokeWidth={1.75} />
+                <Area isAnimationActive={!reduceMotion} type="linear" dataKey="sleep_quality" name="Sleep quality" stroke="hsl(var(--chart-3))" fill="url(#gSleep)" strokeWidth={1.75} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
+          </>
         )}
       </section>
 
-      <TestScoreTimeline />
-
+      {data.length > 0 && (
       <section className="mt-8 grid md:grid-cols-2 gap-8">
         <div>
-          <h2 className="font-display text-lg text-foreground mb-5">Insights</h2>
-          {insights === null ? (
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              AQLA needs at least 5 valid check-ins before generating insights from your data. Keep checking in daily.
-            </p>
-          ) : (
-            <div className="space-y-5">
-              {insights.map((ins) => (
-                <div key={ins.text} className="border-l-2 border-primary/40 pl-4">
-                  <p className="text-sm text-foreground/90 leading-relaxed">{ins.text}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">{ins.conf}</p>
-                </div>
-              ))}
+          <h2 className="font-display text-lg mb-3">Clarity comparison</h2>
+          {comparison ? (
+            <div className="space-y-2 text-sm">
+              <p>First {comparison.size} check-ins averaged {comparison.earlier.toFixed(1)}/10.
+                Last {comparison.size} averaged {comparison.later.toFixed(1)}/10.</p>
+              <p>Change in your average rating · {comparison.difference > 0 ? "+" : ""}{comparison.difference.toFixed(1)} points</p>
+              {data.length % 2 === 1 && <p className="text-muted-foreground">The middle check-in is excluded only from this comparison.</p>}
             </div>
-          )}
-          <p className="mt-6 text-[11px] text-muted-foreground">
-            Insights are computed only from your recorded check-ins — observations, not proven effects.
-          </p>
+          ) : <p className="text-sm text-muted-foreground">The comparison appears after five complete check-ins in this period.</p>}
         </div>
         <div>
-          <h2 className="font-display text-lg text-foreground mb-5">Signal averages (30 days)</h2>
-          {signalAverages ? (
+          <h2 className="font-display text-lg mb-2">Average ratings</h2>
+          <p className="mb-4 text-xs text-muted-foreground">Each complete check-in counts once, including repeat entries on the same day.</p>
             <div className="space-y-4">
               {signalAverages.map((s) => (
                 <div key={s.key}>
@@ -162,16 +144,15 @@ export default function Progress() {
                     <span className="text-foreground tabular-nums text-xs">{s.value.toFixed(1)}/10</span>
                   </div>
                   <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
-                    <div className="h-full rounded-full bg-primary/70 transition-all duration-700" style={{ width: `${s.value * 10}%` }} />
+                    <div className="h-full rounded-full bg-primary/70 motion-safe:transition-all motion-safe:duration-700" style={{ width: `${s.value * 10}%` }} />
                   </div>
                 </div>
               ))}
             </div>
-          ) : (
-            <p className="text-sm text-muted-foreground leading-relaxed">No check-in data yet — your averages will appear here.</p>
-          )}
         </div>
       </section>
+      )}
+      <TestScoreTimeline owner={owner} />
     </div>
   );
 }
