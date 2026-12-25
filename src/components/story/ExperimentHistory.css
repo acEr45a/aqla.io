@@ -1,0 +1,119 @@
+.mind-workspace a.mind-run-link {
+  color: var(--cog-lime);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.mind-runs {
+  margin: 32px 0;
+  padding: 26px 0;
+  border-block: 1px solid #89a89a55;
+  scroll-margin-top: 84px;
+  font-size: 15px;
+}
+.mind-runs h2 {
+  scroll-margin-top: 104px;
+}
+.mind-runs h3 {
+  font-size: 20px;
+  margin: 18px 0 6px;
+  line-height: 1.35;
+}
+.mind-runs :where(p, span) {
+  color: #b7c9c1;
+  line-height: 1.6;
+}
+.mind-runs-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
+  gap: 32px;
+  margin-top: 20px;
+  max-width: 1120px;
+}
+.mind-runs-grid h3 {
+  margin-top: 0;
+}
+.mind-run-list {
+  max-height: 395px;
+  overflow: auto;
+  padding: 5px;
+}
+.mind-run-list button {
+  display: block;
+  text-align: left;
+  padding: 14px;
+  border-left: 2px solid transparent;
+  width: 100%;
+}
+.mind-run-list span {
+  display: block;
+  font-size: 14px;
+}
+.mind-run-list button:hover {
+  background: var(--cog-slate);
+}
+.mind-run-list [aria-pressed="true"] {
+  color: var(--cog-lime);
+  background: #89a89a14;
+  border-color: currentColor;
+}
+.mind-runs table {
+  width: 100%;
+  margin-block: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.mind-runs :is(th, td) {
+  padding: 9px 0 9px 8px;
+  text-align: right;
+  border-bottom: 1px solid #89a89a44;
+}
+.mind-runs th {
+  font-weight: 400;
+  color: #bfd1ca;
+}
+.mind-runs th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.mind-run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+.mind-run-actions > :is(button, a),
+.mind-runs > p button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.mind-workspace .mind-run-actions > :first-child {
+  background: var(--cog-lime);
+  color: #101814;
+  padding: 0 18px;
+  border-radius: 24px;
+  text-decoration: none;
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  .mind-runs .mind-section-heading {
+    align-items: start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mind-runs-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .mind-run-list {
+    max-height: 180px;
+  }
+  .mind-runs table {
+    font-size: clamp(12px, 3.5vw, 15px);
+  }
+  .mind-runs :is(th, td) {
+    padding-left: 4px;
+  }
+}
