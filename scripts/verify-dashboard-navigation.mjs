@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
-import {openSyntheticMember,origin} from "./scripts/member-browser-fixture.mjs";
+import {openSyntheticMember,origin} from "./member-browser-fixture.mjs";
 const b=await chromium.launch();
 try {
 for (const [width,role] of [[320,"user"],[1366,"user"],[390,"admin"],[1366,"super_admin"]]) {

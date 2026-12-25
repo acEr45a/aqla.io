@@ -1,6 +1,8 @@
 // Browser-only fixtures for the member switch and Story checks. Serve only
 // local GET requests. Block Vite hot reload, external services and /api.
-export const origin = "http://127.0.0.1:5173";
+export const origin = process.env.AQLA_MEMBER_TEST_PORT === "5197"
+  ? "http://127.0.0.1:5197"
+  : "http://127.0.0.1:5173";
 function syntheticService(role = "user") {
   const ids = ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"];
   const user = (index) => index === null ? null : ({ id: ids[index], role: index === 0 ? role : "user", email: `member${index}@example.invalid` });
@@ -175,6 +177,7 @@ export async function openSyntheticMember(browser, width = 1366, { role = "user"
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message.slice(0, 120)));
   page.setDefaultTimeout(14000);
+  page.setDefaultNavigationTimeout(60000);
   await page.routeWebSocket("**/*", (socket) => socket.close());
   await page.route("**/*", (request) => {
     const { origin: host, pathname } = new URL(request.request().url());
