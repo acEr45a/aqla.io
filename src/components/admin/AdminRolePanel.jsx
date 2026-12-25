@@ -26,23 +26,43 @@ export default function AdminRolePanel() {
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
 
-  const load = async (payload = {}) => {
-    const response = await apiClient.functions.invoke("manageUserRoles", payload);
-    setState(response.data);
-  };
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    apiClient.functions.invoke("manageUserRoles", {}).then(({ data }) => {
+      if (!Array.isArray(data?.users) || !data.currentUserId) throw new Error();
+      if (active) setState(data);
+    }).catch(() => {
+      if (active) setError("Could not load member access.");
+    });
+    return () => { active = false; };
+  }, [attempt]);
 
-  useEffect(() => { load(); }, []);
-
-  const setRole = async (userId, role) => {
-    setBusyId(userId);
-    setError("");
+  const setRole = async (user, role) => {
+    setBusyId(user.id);
     try {
-      await load({ action: "set_role", user_id: userId, role });
-    } catch (e) {
-      setError(e?.response?.data?.error || "Could not update this user's role.");
+      const { data } = await apiClient.functions.invoke("manageUserRoles", {
+        action: "set_role", user_id: user.id, previousRole: user.role, role,
+      });
+      if (!Array.isArray(data?.users) || data.currentUserId !== state.currentUserId) throw new Error();
+      setState(data);
+    } catch {
+      setError("Role change unconfirmed. Reload to check current access.");
+    } finally {
+      setBusyId(null);
     }
-    setBusyId(null);
   };
+
+  if (error) return (
+    <div role="alert" className="aqla-panel rounded-2xl p-5 text-sm">
+      {error}
+      <button className="ml-3 underline" onClick={() => {
+        setState(null);
+        setError("");
+        setAttempt(value => value + 1);
+      }}>Reload roles</button>
+    </div>
+  );
 
   if (!state) return <div className="aqla-panel rounded-2xl p-5 text-sm text-muted-foreground">Loading roles…</div>;
 
@@ -51,7 +71,6 @@ export default function AdminRolePanel() {
       <div className="p-5">
         <p className="font-display text-foreground">Access control</p>
         <p className="mt-1 text-xs text-muted-foreground">Assign members to standard, clinician, or admin access.</p>
-        {error && <p className="mt-3 text-xs text-destructive">{error}</p>}
       </div>
       <div className="divide-y divide-border/40 border-t border-border/60">
         {state.users.map((user) => {
@@ -66,12 +85,12 @@ export default function AdminRolePanel() {
                 <p className="truncate text-sm text-foreground">{user.name}{isSelf && <span className="ml-2 text-xs text-muted-foreground">(you)</span>}</p>
                 <p className="truncate text-xs text-muted-foreground">{user.email}</p>
               </div>
-              <Select
+              {!Object.hasOwn(ROLE_ICON, user.role) ? <span>{user.role === "super_admin" ? "Super admin" : "Restricted"}</span> : <Select
                 value={user.role}
-                disabled={isSelf || busyId === user.id}
-                onValueChange={(role) => setRole(user.id, role)}
+                disabled={isSelf || busyId !== null}
+                onValueChange={(role) => setRole(user, role)}
               >
-                <SelectTrigger className="w-[150px] h-9 rounded-full">
+                <SelectTrigger aria-label={`Role for ${user.name}`} className="w-[150px] h-9 rounded-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -79,7 +98,7 @@ export default function AdminRolePanel() {
                   <SelectItem value="clinician">Clinician</SelectItem>
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
-              </Select>
+              </Select>}
             </div>
           );
         })}

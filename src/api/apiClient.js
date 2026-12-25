@@ -1031,11 +1031,42 @@ export const functions = {
     }
 
     if (functionName === 'manageUserRoles') {
-      const { user_id, role } = payload;
-      if (user_id && role) {
-        await supabase.from('profiles').update({ role }).eq('id', user_id);
+      const { getAdminSession, matchesAdminSession, isAdminVerified } = await import('@/lib/adminSession');
+      const scope = getAdminSession();
+      const checkSession = async () => {
+        if (!isAdminVerified(scope) || !(await matchesAdminSession(scope))) {
+          throw new Error('Verify admin access again.');
+        }
+      };
+      await checkSession();
+      const query = fields => supabase.from('profiles').select(fields).order('created_at', { ascending: false });
+      let result = await query('id,full_name,email,role');
+      // Older profile schemas have no email column.
+      if (result.error?.code === '42703') result = await query('id,full_name,role');
+      await checkSession();
+      if (result.error || !Array.isArray(result.data) || result.data.some(p => !p?.id)) {
+        throw new Error('Could not load roles.');
       }
-      return { data: { success: true } };
+      const users = result.data.map(({ id, full_name, email, role }) => ({
+        id, name: full_name || email || 'Member', email, role,
+      }));
+      const me = users.find(p => p.id === scope.owner);
+      if (!['admin', 'super_admin'].includes(me?.role)) throw new Error('Admin access required.');
+      const { action, user_id, role, previousRole } = payload || {};
+      if (action) {
+        const target = users.find(p => p.id === user_id);
+        const allowed = ['user', 'clinician', 'admin'];
+        if (action !== 'set_role' || !target || target === me || !allowed.includes(role) ||
+            !allowed.includes(previousRole) || target.role !== previousRole) {
+          throw new Error('Role change unavailable.');
+        }
+        const { data, error } = await supabase.from('profiles').update({ role })
+          .eq('id', user_id).eq('role', previousRole).select('id,role').single();
+        await checkSession();
+        if (error || data?.id !== user_id || data.role !== role) throw new Error('Role change unconfirmed.');
+        target.role = data.role;
+      }
+      return { data: { users, currentUserId: scope.owner } };
     }
 
     if (functionName === 'deleteUserAndData') {
