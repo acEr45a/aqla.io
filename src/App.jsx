@@ -11,6 +11,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 
 // Lazy-loaded page components for route-level code splitting
 const Landing = lazy(() => import('@/pages/Landing'));
+const FlankerDemo = lazy(() => import('@/pages/FlankerDemo'));
 const LandingMockup = lazy(() => import('@/pages/LandingMockup'));
 const MockupOneTunnel = lazy(() => import('@/pages/mockups/MockupOneTunnel'));
 const MockupTwoMatrix = lazy(() => import('@/pages/mockups/MockupTwoMatrix'));
@@ -27,7 +28,7 @@ const AppLayout = lazy(() => import('@/components/AppLayout'));
 const Assessment = lazy(() => import('@/pages/Assessment'));
 const Analysis = lazy(() => import('@/pages/Analysis'));
 const Today = lazy(() => import('@/pages/Today'));
-const BrainMap = lazy(() => import('@/pages/BrainMap'));
+const YourMind = lazy(() => import('@/pages/YourMind'));
 const ProtocolPage = lazy(() => import('@/pages/ProtocolPage'));
 const Protocols = lazy(() => import('@/pages/Protocols'));
 const Toolkit = lazy(() => import('@/pages/Toolkit'));
@@ -65,6 +66,7 @@ const PageLoader = () => (
 const PUBLIC_ROUTES = [
   "/",
   "/docs",
+  "/experiment",
   "/mockup",
   "/mockup-1",
   "/mockup-2",
@@ -127,6 +129,7 @@ const AuthenticatedApp = () => {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/docs" element={<Docs />} />
+          <Route path="/experiment" element={<FlankerDemo />} />
           <Route path="/mockup" element={<MockupOneTunnel />} />
           <Route path="/mockup-1" element={<MockupOneTunnel />} />
           <Route path="/mockup-2" element={<MockupTwoMatrix />} />
@@ -141,6 +144,7 @@ const AuthenticatedApp = () => {
         <Route path="/oauth/consent" element={<OAuthConsent />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsOfUse />} />
+        <Route path="/map" element={<Navigate to="/mind" replace />} />
         <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
           <Route path="/inbox" element={<StaffRoute><InboxPage /></StaffRoute>} />
           <Route path="/assessment" element={<Assessment />} />
@@ -148,7 +152,7 @@ const AuthenticatedApp = () => {
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<Today />} />
             <Route path="/today" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/map" element={<BrainMap />} />
+            <Route path="/mind" element={<YourMind />} />
             <Route path="/protocol" element={<ProtocolPage />} />
             <Route path="/protocols" element={<Protocols />} />
             <Route path="/toolkit" element={<Toolkit />} />
